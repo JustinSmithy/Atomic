@@ -140,7 +140,7 @@ function buildPdf(d){
     y+=h-6+6;rule(y-9,"0.88")});
   y+=8;
   function tot(label,val,bold,big){need(20);text(R-150,y,label,big?12:10,bold,null,bold?null:"0.3");text(R-6,y,val,big?12:10,bold,"r");y+=big?19:15}
-  tot("Parts",money(d.parts_total));tot("Labour",money(d.labour_total));
+  tot("Parts",money(d.parts_total));if(Number(d.services_total)>0)tot("Services",money(d.services_total));tot("Labour",money(d.labour_total));
   if(Number(d.charges_total)>0)tot("Additional charges",money(d.charges_total));
   if(Number(d.discount_total)>0)tot("Discounts","-"+money(d.discount_total));
   rule(y-9);y+=4;tot("Total",money(d.total),true,true);
@@ -180,7 +180,7 @@ function html(d){var biz=d.business||{},st=statusText(d);
   return'<div class="agd"><div class="agd-h"><div><b class="agd-biz">'+esc(biz.name||"Atomic Garage")+'</b></div><div class="r"><b class="agd-title">INVOICE</b><br>No. '+esc(d.number||"DRAFT")+(d.issued_at?'<br>Issued '+esc(dt(d.issued_at)):"")+(st?'<br><b class="agd-st">'+esc(st)+'</b>':"")+'</div></div>'+
    '<div class="agd-meta"><div><small>BILLED TO</small><br><b>'+esc(d.customer_name||"")+'</b>'+(d.vehicle?'<br>'+esc(d.vehicle)+(d.vehicle_reg?' ('+esc(d.vehicle_reg)+')':""):"")+'</div><div><small>JOB</small><br>Booking '+esc(d.booking_reference||"")+(d.service_type?'<br>'+esc(d.service_type):"")+'</div></div>'+
    '<table class="agd-t"><thead><tr><th>Description</th><th class="r">Qty</th><th class="r">Unit price</th><th class="r">Amount</th></tr></thead><tbody>'+rows+'</tbody></table>'+
-   '<table class="agd-tot"><tr><td>Parts</td><td class="r">'+esc(money(d.parts_total))+'</td></tr><tr><td>Labour</td><td class="r">'+esc(money(d.labour_total))+'</td></tr>'+
+   '<table class="agd-tot"><tr><td>Parts</td><td class="r">'+esc(money(d.parts_total))+'</td></tr>'+(Number(d.services_total)>0?'<tr><td>Services</td><td class="r">'+esc(money(d.services_total))+'</td></tr>':'')+'<tr><td>Labour</td><td class="r">'+esc(money(d.labour_total))+'</td></tr>'+
    (Number(d.charges_total)>0?'<tr><td>Additional charges</td><td class="r">'+esc(money(d.charges_total))+'</td></tr>':"")+(Number(d.discount_total)>0?'<tr><td>Discounts</td><td class="r">-'+esc(money(d.discount_total))+'</td></tr>':"")+
    '<tr class="g"><td>Total</td><td class="r">'+esc(money(d.total))+'</td></tr>'+(Number(d.paid_total)>0?'<tr><td>Paid</td><td class="r">'+esc(money(d.paid_total))+'</td></tr>':"")+
    '<tr class="g"><td>'+(d.status==="voided"?"Balance (void)":"Balance due")+'</td><td class="r">'+esc(money(d.status==="voided"?0:d.balance))+'</td></tr></table>'+pays+
@@ -412,14 +412,14 @@ function lightbox(list,start){
     var before=mediaUrl(g.image_path),after=g.category==="before_after"?mediaUrl(g.after_image_path):null;
     if(after){
       var wrap=el("div",{class:"cmp"}),r=el("input",{type:"range",min:"0",max:"100",value:"50","aria-label":"Drag to compare before and after"});
-      var top=el("div",{class:"cmp-after"},[el("img",{src:after,alt:(g.alt||g.title)+" after"})]);
+      var top=el("div",{class:"cmp-after"},[el("img",{src:after,alt:(g.alt||g.title)+" after",loading:"lazy",decoding:"async"})]);
       var bar=el("div",{class:"cmp-bar","aria-hidden":"true"});
       function set(v){ top.style.clipPath="inset(0 0 0 "+v+"%)"; bar.style.left=v+"%"; }
       r.addEventListener("input",function(){set(r.value)}); set(50);
-      wrap.appendChild(el("img",{src:before,alt:(g.alt||g.title)+" before"})); wrap.appendChild(top); wrap.appendChild(bar);
+      wrap.appendChild(el("img",{src:before,alt:(g.alt||g.title)+" before",loading:"lazy",decoding:"async"})); wrap.appendChild(top); wrap.appendChild(bar);
       wrap.appendChild(el("span",{class:"cmp-l",text:"Before"})); wrap.appendChild(el("span",{class:"cmp-r",text:"After"})); wrap.appendChild(r);
       stage.appendChild(wrap);
-    } else stage.appendChild(el("img",{src:before,alt:g.alt||g.title}));
+    } else stage.appendChild(el("img",{src:before,alt:g.alt||g.title,decoding:"async"}));
     cap.appendChild(el("p",{class:"lb-k",text:gcat(g.category)+(list.length>1?"  ·  "+(idx+1)+" / "+list.length:"")}));
     cap.appendChild(el("h3",{text:g.title}));
     if(g.description) cap.appendChild(el("p",{text:g.description}));
@@ -862,6 +862,78 @@ function showReceipt(card,r){
 
 /* ---------- tracking ---------- */
 var trackTimer=null;
+/* ---------- Phase 7: published inspection reports and quotations (same reference + access code proof as Track Booking) ---------- */
+var QLAB={awaiting_customer:["Awaiting your response","pending"],accepted:["Accepted","approved"],partially_accepted:["Partially accepted","approved"],converted:["Accepted","approved"],declined:["Declined","declined"],expired:["Expired","declined"],superseded:["Replaced by a newer version","declined"]};
+var OVC={green:["#1f8a43","#fff"],amber:["#d98504","#111"],red:["#c92a2a","#fff"]},ITYPE={general:"General vehicle inspection",pre_repair:"Pre-repair inspection",post_repair:"Post-repair inspection",condition:"Vehicle condition assessment",performance:"Performance inspection",damage:"Damage assessment",custom:"Custom inspection"};
+var RCOL={pass:"#1f8a43",advisory:"#d98504",fail:"#c92a2a",na:"#6b6b6b"},RTXT={pass:"Pass",advisory:"Advisory",fail:"Fail",na:"N/A"};
+function usd(n){n=Number(n||0);return"$"+n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,",")}
+function hrsT(m){m=Math.round(m||0);var h=Math.floor(m/60),r=m%60;return h?h+" h"+(r?" "+r+" min":""):r+" min"}
+function inspectionBlock(reports,intro){
+  var box=el("div",{class:"card sp",id:"trk-insp"});
+  box.appendChild(el("h3",{text:reports.length>1?"Inspection reports":"Inspection report",style:"font-size:26px;margin-bottom:6px"}));
+  if(intro) box.appendChild(el("p",{class:"muted",text:intro}));
+  reports.forEach(function(r){
+    var c=OVC[r.overall]||["#555","#fff"],v=r.vehicle||{};
+    var items=r.items||[],faults=items.filter(function(i){return i.result==="fail"||i.result==="advisory"});
+    var tag=el("span",{text:({green:"Green",amber:"Amber",red:"Red"})[r.overall]||"",style:"display:inline-block;padding:4px 12px;font:700 13px Archivo,sans-serif;letter-spacing:.12em;text-transform:uppercase;background:"+c[0]+";color:"+c[1]});
+    var head=el("p",null,[el("strong",{text:r.ref+"  "}),tag,el("span",{class:"muted",text:"  "+(ITYPE[r.type]||"")+" · "+fmt(r.date)})]);
+    var dl=el("dl");function add(k,v2){if(v2){dl.appendChild(el("dt",{text:k}));dl.appendChild(el("dd",{text:v2}))}}
+    add("Vehicle",[v.manufacturer,v.model].filter(Boolean).join(" ")+(v.plate?" ("+v.plate+")":""));add("Inspected by",r.mechanic);if(r.mileage!=null)add("Mileage",Number(r.mileage).toLocaleString("en-US")+" mi");
+    var kids=[head,dl];if(r.summary)kids.push(el("p",{text:r.summary}));
+    if(faults.length){var ul=el("ul",{style:"margin:8px 0 0 18px"});faults.forEach(function(i){ul.appendChild(el("li",null,[el("strong",{text:i.label}),el("span",{text:" - "+RTXT[i.result]+(i.resolved?" (resolved)":"")+(i.customer_note?": "+i.customer_note:""),style:"color:"+RCOL[i.result]}),i.recommended_repair?el("div",{class:"muted",text:"Recommended: "+i.recommended_repair}):null]))});kids.push(el("h4",{text:"Faults and advisories",style:"margin-top:10px"}),ul)}
+    else kids.push(el("p",{class:"muted",text:"No faults or advisory items were recorded."}));
+    var ph=(r.photos||[]).filter(function(p){return p.img});
+    if(ph.length){var row=el("div",{style:"display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"});ph.forEach(function(p){row.appendChild(el("figure",{style:"margin:0;width:140px"},[el("img",{src:p.img,alt:p.caption||"Inspection photograph",style:"width:140px;height:100px;object-fit:cover;border:1px solid var(--line)"}),p.caption?el("figcaption",{class:"muted",text:p.caption,style:"font-size:12px"}):null]))});kids.push(row)}
+    var bar=el("div",{class:"btns sp"});
+    if(window.AGRPT)bar.appendChild(el("button",{class:"btn",type:"button",text:"Download PDF report",onclick:function(){try{AGRPT.download(AGRPT.inspection(r),r.ref+".pdf")}catch(e){alert("The report could not be created.")}}}));
+    kids.push(bar);box.appendChild(el("div",{class:"sp"},kids))});
+  return box}
+function quoteBlock(b,tok,quotes,reload,note){
+  var box=el("div",{class:"card sp",id:"trk-quo"});
+  var cur=quotes.filter(function(x){return x.status!=="superseded"}),old=quotes.filter(function(x){return x.status==="superseded"});
+  box.appendChild(el("h3",{text:cur.length>1?"Quotations":"Quotation",style:"font-size:26px;margin-bottom:6px"}));
+  box.appendChild(el("p",{class:"muted",text:"Quotations are estimates. Accepting one does not charge you or record a payment. Your invoice reflects the work actually done. Payments are made in character on GTA World."}));
+  if(note)box.appendChild(el("p",{class:"notice",role:"status",text:note}));
+  cur.concat([]).forEach(function(q){box.appendChild(oneQuote(b,tok,q,reload,false))});
+  if(old.length){var d=el("details",{class:"sp"},[el("summary",{text:"Earlier versions ("+old.length+")"})]);old.forEach(function(q){d.appendChild(oneQuote(b,tok,q,reload,true))});box.appendChild(d)}
+  return box}
+function oneQuote(b,tok,q,reload,ro){
+  var lab=QLAB[q.status]||[q.status,""],open=q.status==="awaiting_customer"&&!ro,KN={part:"Part",service:"Service",labour:"Labour",charge:"Charge"};
+  var wrap=el("div",{class:"sp",style:"border-top:1px solid var(--line);padding-top:14px"});
+  wrap.appendChild(el("p",null,[el("strong",{text:q.ref+(q.version>1?" · version "+q.version:"")+"  "}),el("span",{class:"badge "+lab[1],text:lab[0]}),q.kind==="supplementary"?el("span",{class:"badge pending",text:"Additional repair",style:"margin-left:6px"}):null]));
+  if(q.title)wrap.appendChild(el("p",{text:q.title,style:"font-weight:700"}));
+  var dl=el("dl");function add(k,v){if(v){dl.appendChild(el("dt",{text:k}));dl.appendChild(el("dd",{text:v}))}}
+  add("Vehicle",[q.vehicle,q.plate].filter(Boolean).join(" · "));add("Prepared by",q.prepared_by);add("Estimated completion",q.est_completion);add("Valid until",q.valid_until?fmt(q.valid_until):"");wrap.appendChild(dl);
+  if(q.customer_notes)wrap.appendChild(el("p",{text:q.customer_notes}));
+  var tb=el("table",{class:"qt-t",style:"width:100%;border-collapse:collapse;margin-top:8px"});
+  var checks={},hasOpt=false;
+  (q.lines||[]).forEach(function(l){
+    var tr=el("tr",{style:"border-top:1px solid var(--line)"}),lb=l.kind==="labour",td=el("td",{style:"padding:8px 6px"});
+    if(l.optional&&open){hasOpt=true;var cb=el("input",{type:"checkbox",id:"qo-"+q.id+"-"+l.id,checked:true,style:"width:auto;min-height:0;margin-right:8px","aria-label":"Include "+l.description});checks[l.id]=cb;td.appendChild(cb)}
+    td.appendChild(el("span",{text:l.description}));td.appendChild(el("small",{class:"muted",text:"  "+KN[l.kind]+(l.optional?" · optional":"")+(l.accepted===true?" · accepted":l.accepted===false?" · not accepted":"")}));
+    tr.appendChild(td);tr.appendChild(el("td",{text:lb?hrsT(l.minutes):(l.quantity>1?"x"+l.quantity:""),style:"padding:8px 6px;text-align:right;white-space:nowrap"}));
+    tr.appendChild(el("td",{text:lb&&q.hourly_rate==null?"Not included":usd(l.line_total),style:"padding:8px 6px;text-align:right;white-space:nowrap"+(l.accepted===false?";opacity:.55":"")}));tb.appendChild(tr)});
+  wrap.appendChild(el("div",{style:"overflow:auto"},[tb]));
+  var tot=el("dl",{style:"margin-top:10px"});function ta(k,v,strong){tot.appendChild(el("dt",{text:k}));tot.appendChild(el("dd",{text:v,style:strong?"font-weight:700":""}))}
+  ta("Parts and services",usd(q.parts_total));ta(q.labour_unpriced?"Labour":"Labour (estimated"+(q.hourly_rate!=null?" at "+usd(q.hourly_rate)+"/h":"")+")",q.labour_unpriced?"Not included - rate not configured":usd(q.labour_total));if(Number(q.charges_total)>0)ta("Additional charges",usd(q.charges_total));if(Number(q.discount_amount)>0)ta("Discount","-"+usd(q.discount_amount));ta(q.labour_unpriced?"Quoted total (excludes labour)":"Quoted total",usd(q.total),true);if(q.customer_decision&&q.accepted_total!=null)ta("Accepted total",usd(q.accepted_total),true);
+  wrap.appendChild(tot);
+  if(q.customer_decision)wrap.appendChild(el("p",{class:"muted",text:"Your decision: "+({accepted:"Accepted",partial:"Partially accepted",declined:"Declined"})[q.customer_decision]+" on "+fmt(q.responded_at)}));
+  (q.messages||[]).forEach(function(m){wrap.appendChild(el("p",{style:"border-left:3px solid "+(m.from==="customer"?"var(--acc)":"var(--line)")+";padding-left:10px;margin:8px 0"},[el("strong",{text:(m.from==="customer"?"You":"Atomic Garage")+": "}),el("span",{text:m.body}),el("small",{class:"muted",text:"  "+fmt(m.at)})]))});
+  var bar=el("div",{class:"btns sp"}),msgEl=el("p",{class:"notice bad",hidden:true,role:"alert"}),ask=el("textarea",{id:"qm-"+q.id,rows:"2",maxlength:"1000",placeholder:"Your question or message (optional for accept or decline)","aria-label":"Message to the garage"});
+  function act(kind,ids){msgEl.hidden=true;var all=bar.querySelectorAll("button");[].forEach.call(all,function(x){x.disabled=true});
+    rpc("customer_quote_action",{p_ref:b.reference,p_token:tok,p_quote:q.id,p_action:kind,p_lines:ids||null,p_message:ask.value.trim()||null}).then(function(r){
+      if(r&&r.ok){reload(kind==="clarify"?"Your question has been sent. The garage will reply here.":kind==="decline"?"You declined this quotation.":"Thank you. Your decision has been recorded.")}
+      else{[].forEach.call(all,function(x){x.disabled=false});msgEl.hidden=false;msgEl.textContent=(r&&r.message)||"That did not go through. Please try again."}
+    }).catch(function(){[].forEach.call(all,function(x){x.disabled=false});msgEl.hidden=false;msgEl.textContent="Couldn't reach the service. Please try again."})}
+  if(open){
+    bar.appendChild(el("button",{class:"btn",type:"button",text:hasOpt?"Accept everything":"Accept quotation",onclick:function(){act("accept")}}));
+    if(hasOpt)bar.appendChild(el("button",{class:"btn alt",type:"button",text:"Accept selected repairs only",onclick:function(){var ids=[];Object.keys(checks).forEach(function(k){if(checks[k].checked)ids.push(Number(k))});act("accept_selected",ids)}}));
+    bar.appendChild(el("button",{class:"btn alt",type:"button",text:"Decline",onclick:function(){act("decline")}}));
+    bar.appendChild(el("button",{class:"btn alt",type:"button",text:"Ask a question",onclick:function(){if(ask.value.trim().length<3){msgEl.hidden=false;msgEl.textContent="Write your question in the box first.";ask.focus();return}act("clarify")}}))}
+  if(window.AGRPT)bar.appendChild(el("button",{class:"btn alt",type:"button",text:"Download PDF",onclick:function(){try{AGRPT.download(AGRPT.quotation(q),q.ref+(q.version>1?"-v"+q.version:"")+".pdf")}catch(e){alert("The PDF could not be created.")}}}));
+  if(open){wrap.appendChild(el("label",{for:"qm-"+q.id,text:"Message to the garage",style:"margin-top:10px"}));wrap.appendChild(ask)}
+  wrap.appendChild(bar);wrap.appendChild(msgEl);return wrap}
+
 function pageTrack(q){
   var f=document.createDocumentFragment();
   f.appendChild(head("Track your booking","Enter your booking reference and private access code."));
@@ -888,9 +960,23 @@ function pageTrack(q){
     f.appendChild(m);
   }
 
+  var NEEDS={};
+  function needDraw(){var box=out.querySelector("#trk-needs");if(!box)return;box.textContent="";var k=Object.keys(NEEDS);
+    if(!k.length){box.appendChild(el("p",{class:"muted",text:"Nothing is needed from you right now."}));return}
+    k.forEach(function(id){var n=NEEDS[id];box.appendChild(el("a",{class:"trk-need",href:"#",onclick:function(e){e.preventDefault();var t=out.querySelector(n.target);if(t&&t.scrollIntoView)t.scrollIntoView({behavior:"smooth",block:"start"})}},[el("strong",{text:n.text}),el("span",{text:n.sub||"",class:"muted"}),el("i",{text:"\u203a","aria-hidden":"true"})]))})}
+  function need(id,text,sub,target){if(!out.querySelector("#trk-needs"))return;NEEDS[id]={text:text,sub:sub,target:target};needDraw()}
+  function topCard(b){NEEDS={};var st=b.status,idx={pending:0,alternative_proposed:0,alternative_accepted:0,approved:1,in_progress:2,completed:3}[st];
+    var box=el("div",{class:"card trk-top",id:"trk-top"});box.appendChild(el("h3",{text:"Where things stand",style:"font-size:24px;margin-bottom:10px"}));
+    if(idx==null){box.appendChild(el("p",{class:"notice",text:st==="declined"?"This request was declined.":"This booking was cancelled."}))}
+    else{var ol=el("ol",{class:"trk-steps","aria-label":"Booking progress"});["Requested","Approved","In progress","Completed"].forEach(function(n,i){var cl=i<idx||(i===idx&&idx===3)?"done":i===idx?"now":"todo";var li=el("li",{class:cl},[el("i",{text:cl==="done"?"\u2713":String(i+1),"aria-hidden":"true"}),el("span",{text:n}),el("em",{class:"sr",text:cl==="done"?" (complete)":cl==="now"?" (current step)":" (not yet)"})]);if(cl==="now")li.setAttribute("aria-current","step");ol.appendChild(li)});box.appendChild(ol)}
+    box.appendChild(el("h4",{text:"Action needed",class:"trk-h4"}));box.appendChild(el("div",{id:"trk-needs",role:"status"}));return box}
   function render(b){
     out.textContent="";
-    var c=el("div",{class:"card"});
+    out.appendChild(topCard(b));
+    if(b.status==="alternative_proposed")need("alt","Confirm or decline the new time proposed by the garage","Use the buttons in the booking details below","#trk-main");
+    if(b.status==="approved"&&b.reschedule_proposed_at)need("resch","Confirm your new appointment time","Your current appointment stays until you confirm","#trk-main");
+    needDraw();
+    var c=el("div",{class:"card",id:"trk-main"});
     c.appendChild(el("div",{class:"ref",text:b.reference}));
     c.appendChild(el("p",null,[el("span",{class:"badge "+b.status,text:STATUS[b.status]||b.status})]));
     c.appendChild(el("p",{class:"notice",text:STATUS_TEXT[b.status==="approved"&&b.reschedule_proposed_at?"reschedule":b.status]||""}));
@@ -940,14 +1026,30 @@ function pageTrack(q){
       });
       out.appendChild(el("div",{class:"card sp",id:"trk-hist"},[el("h3",{text:"History",style:"font-size:26px;margin-bottom:14px"}),tl]));
     }
-    invoices(b);
+    invoices(b); extras(b);
+  }
+  /* Quotations and inspection reports published for this booking */
+  function extras(b,note){
+    var tok=code.value.trim();
+    [].forEach.call(out.querySelectorAll('#trk-quo,#trk-insp'),function(n){n.remove()});
+    var hist=function(){return out.querySelector('#trk-hist')};
+    rpc('track_quotations',{p_ref:b.reference,p_token:tok}).then(function(r){
+      if(!r||!r.ok||!r.quotes||!r.quotes.length)return;
+      var old=out.querySelector('#trk-quo');if(old)old.remove();
+      var box=quoteBlock(b,tok,r.quotes,function(n){extras(b,n)},note);var aw=r.quotes.filter(function(x){return x.status==="awaiting_customer"});if(aw.length)need("quo",aw.length===1?"Review and answer your quotation":"Review and answer "+aw.length+" quotations","Accept, decline or ask a question. Nothing is charged by accepting.","#trk-quo");else{delete NEEDS.quo;needDraw()}var h=hist();if(h)out.insertBefore(box,h);else out.appendChild(box);
+    }).catch(function(){});
+    rpc('track_inspections',{p_ref:b.reference,p_token:tok}).then(function(r){
+      if(!r||!r.ok||!r.reports||!r.reports.length)return;
+      var old=out.querySelector('#trk-insp');if(old)old.remove();
+      var box=inspectionBlock(r.reports,'Reports the garage has shared with you. Internal workshop notes are never included.');var h=hist();if(h)out.insertBefore(box,h);else out.appendChild(box);
+    }).catch(function(){});
   }
   /* Invoices published by the garage for this booking (read with the same reference and access code) */
   function invoices(b){
     rpc("track_invoices",{p_ref:b.reference,p_token:code.value.trim()}).then(function(r){
       if(!r||!r.ok||!r.invoices||!r.invoices.length) return;
       if(window.AGDOC) AGDOC.css();
-      var box=el("div",{class:"card sp",id:"trk-inv"});
+      var box=el("div",{class:"card sp",id:"trk-inv"});var due=r.invoices.filter(function(x){return x.status!=="voided"&&x.status!=="paid"&&Number(x.balance)>0});if(due.length)need("inv","Review your invoice","Payment is made in character on GTA World","#trk-inv");
       box.appendChild(el("h3",{text:r.invoices.length>1?"Invoices":"Invoice",style:"font-size:26px;margin-bottom:6px"}));
       box.appendChild(el("p",{class:"muted",text:"Payments are made in character on GTA World. Contact the garage in the city to arrange payment."}));
       r.invoices.forEach(function(i){
@@ -1035,7 +1137,7 @@ function pageHistory(q){
     if(!r||!t){ out.textContent="";out.appendChild(el("p",{class:"notice bad",text:"Enter both your reference and access code."}));return; }
     out.textContent="";out.appendChild(el("div",{class:"skel"}));
     rpc("track_vehicle_history",{p_ref:r,p_token:t}).then(function(b){
-      if(b&&b.ok)render(b);
+      if(b&&b.ok){render(b);rpc('track_inspections',{p_ref:r,p_token:t}).then(function(x){if(x&&x.ok&&x.reports&&x.reports.length)out.appendChild(inspectionBlock(x.reports,'Inspection reports published for this vehicle.'))}).catch(function(){})}
       else{out.textContent="";out.appendChild(el("p",{class:"notice bad",text:(b&&b.error==="rate_limited"&&b.message)?b.message:"No booking matches that reference and access code. Check both and try again."}));}
     }).catch(function(){out.textContent="";out.appendChild(el("p",{class:"notice bad",text:"Couldn't reach the service. Please try again."}));});
   }
@@ -1553,5 +1655,146 @@ loadSite().then(applySite);
 route();
 })();
 </script>
+<script>/*AGRPT-START*/
+/* ===== Atomic Garage report documents: inspection report and quotation as real PDFs (no libraries). Colour, JPEG photos, multi-page. ===== */
+(function(){
+"use strict";
+var W1=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+var W2=[278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
+var CATN={engine:"Engine",transmission:"Transmission",braking:"Braking system",suspension:"Suspension",steering:"Steering",wheels_tyres:"Wheels and tyres",electrical:"Electrical systems",exhaust:"Exhaust system",cooling:"Cooling system",bodywork:"Bodywork",interior:"Interior",lights:"Lights",fluids:"Fluid levels",other:"Other"};
+var CATO=["engine","transmission","braking","suspension","steering","wheels_tyres","electrical","exhaust","cooling","bodywork","interior","lights","fluids","other"];
+var TYPEN={general:"General vehicle inspection",pre_repair:"Pre-repair inspection",post_repair:"Post-repair inspection",condition:"Vehicle condition assessment",performance:"Performance inspection",damage:"Damage assessment",custom:"Custom inspection"};
+var RES={pass:["PASS",[.13,.55,.27]],advisory:["ADVISORY",[.85,.52,.02]],fail:["FAIL",[.78,.14,.14]],na:["N/A",[.45,.45,.45]]};
+var OVR={green:{t:"GREEN",d:"Good condition. No faults or advisories recorded.",c:[.13,.55,.27]},amber:{t:"AMBER",d:"Serviceable. Advisory items or faults need attention.",c:[.85,.52,.02]},red:{t:"RED",d:"Serious fault found. Repair is strongly recommended before the vehicle is used.",c:[.78,.14,.14]}};
+var SEV={low:"Low",medium:"Medium",high:"High",critical:"Critical"};
+var YEL=[1,.82,0],BLK=[.07,.07,.07];
+function clean(s){return String(s==null?"":s).replace(/[\r\n\t]+/g," ").replace(/[^\x20-\x7e\xa0-\xff]/g,"?")}
+function money(n){n=Number(n||0);var neg=n<0;n=Math.abs(n);return(neg?"-":"")+"$"+n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,",")}
+function dt(x){if(!x)return"";var d=new Date(x);return isNaN(d)?"":d.toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})}
+function dtt(x){if(!x)return"";var d=new Date(x);return isNaN(d)?"":d.toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})+" "+d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})}
+function sw(s,bold,size){var t=bold?W2:W1,n=0;for(var i=0;i<s.length;i++){var c=s.charCodeAt(i);n+=(c>=32&&c<127)?t[c-32]:556}return n*size/1000}
+function wrap(s,bold,size,max){s=clean(s);var out=[],cur="";s.split(" ").forEach(function(w){
+  while(sw(w,bold,size)>max&&w.length>1){var k=w.length-1;while(k>1&&sw(w.slice(0,k),bold,size)>max)k--;if(cur){out.push(cur);cur=""}out.push(w.slice(0,k));w=w.slice(k)}
+  var t=cur?cur+" "+w:w;if(sw(t,bold,size)<=max)cur=t;else{if(cur)out.push(cur);cur=w}});if(cur)out.push(cur);return out.length?out:[""]}
+function pesc(s){return s.replace(/\\/g,"\\\\").replace(/\(/g,"\\(").replace(/\)/g,"\\)")}
+function f2(n){return(Math.round(n*100)/100).toString()}
+function col(c){return c.map(f2).join(" ")}
+/* JPEG data URL -> {bytes,w,h,comps} (only baseline/progressive JPEG made by the site's own resizer) */
+function jpeg(url){try{var m=/^data:image\/jpeg;base64,([A-Za-z0-9+\/=]+)$/.exec(url||"");if(!m)return null;var bin=atob(m[1]),b=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);
+  if(b[0]!==255||b[1]!==216)return null;var p=2;while(p<b.length-9){if(b[p]!==255){p++;continue}var mk=b[p+1];if(mk===255){p++;continue}if(mk>=192&&mk<=207&&mk!==196&&mk!==200&&mk!==204){return{bytes:b,h:b[p+5]*256+b[p+6],w:b[p+7]*256+b[p+8],comps:b[p+9]}}var L=b[p+2]*256+b[p+3];p+=2+L}}catch(e){}return null}
+
+function Doc(footLeft){
+  var H=842,W=595,M=44,R=W-M,pages=[],ops=null,y=0,imgs=[];
+  var d={H:H,W:W,M:M,R:R,get y(){return y},set y(v){y=v}};
+  d.newPage=function(){ops=[];pages.push({ops:ops,im:{}});y=44};
+  d.text=function(x,yy,s,size,bold,align,c){s=clean(s);if(align==="r")x-=sw(s,bold,size);else if(align==="c")x-=sw(s,bold,size)/2;
+    ops.push("BT /"+(bold?"F2":"F1")+" "+size+" Tf "+col(c||[0,0,0])+" rg "+f2(x)+" "+f2(H-yy)+" Td ("+pesc(s)+") Tj ET")};
+  d.rect=function(x,yy,w,h,c){ops.push(col(c)+" rg "+f2(x)+" "+f2(H-yy-h)+" "+f2(w)+" "+f2(h)+" re f")};
+  d.frame=function(x,yy,w,h,c){ops.push(col(c)+" RG 0.8 w "+f2(x)+" "+f2(H-yy-h)+" "+f2(w)+" "+f2(h)+" re S")};
+  d.rule=function(yy,c){ops.push(col(c||[.8,.8,.8])+" RG 0.6 w "+M+" "+f2(H-yy)+" m "+R+" "+f2(H-yy)+" l S")};
+  d.chip=function(x,yy,label,c,align){var w=sw(label,true,8)+12;if(align==="r")x-=w;d.rect(x,yy-9,w,13,c);d.text(x+6,yy,label,8,true,null,[1,1,1]);return w};
+  d.need=function(h){if(y+h>H-60)d.newPage()};
+  d.image=function(im,x,yy,w,h){var k=imgs.indexOf(im);if(k<0){imgs.push(im);k=imgs.length-1}var nm="Im"+k;pages[pages.length-1].im[nm]=k;ops.push("q "+f2(w)+" 0 0 "+f2(h)+" "+f2(x)+" "+f2(H-yy-h)+" cm /"+nm+" Do Q")};
+  d.wrapText=function(x,s,size,bold,max,c,lh){wrap(s,bold,size,max).forEach(function(l){d.need(lh||size+4);d.text(x,y,l,size,bold,null,c);y+=lh||size+4})};
+  d.build=function(){var n=pages.length,parts=[],off=[],len=0;
+    function push(s){var u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i)&255;parts.push(u);len+=u.length}
+    function pushb(u){parts.push(u);len+=u.length}
+    var nI=imgs.length,first=5+n*2+0; /* object numbers: 1 catalog 2 pages 3 F1 4 F2, pages from 5 (page,content pairs), images after */
+    var imgBase=5+n*2;
+    push("%PDF-1.4\n%\xe2\xe3\xcf\xd3\n");
+    function obj(k,body){off[k]=len;push(k+" 0 obj\n"+body+"\nendobj\n")}
+    obj(1,"<< /Type /Catalog /Pages 2 0 R >>");
+    var kids=[];for(var i=0;i<n;i++)kids.push((5+i*2)+" 0 R");
+    obj(2,"<< /Type /Pages /Kids ["+kids.join(" ")+"] /Count "+n+" >>");
+    obj(3,"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+    obj(4,"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+    pages.forEach(function(p,i){
+      var foot=col([.45,.45,.45])+" rg BT /F1 8 Tf "+f2(M)+" 28 Td ("+pesc(clean(footLeft))+") Tj ET BT /F1 8 Tf "+f2(R-sw("Page "+(i+1)+" of "+n,false,8))+" 28 Td (Page "+(i+1)+" of "+n+") Tj ET";
+      var body=p.ops.join("\n")+"\n"+foot;
+      var xo=Object.keys(p.im).map(function(nm){return"/"+nm+" "+(imgBase+p.im[nm])+" 0 R"}).join(" ");
+      obj(5+i*2,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>"+(xo?" /XObject << "+xo+" >>":"")+" >> /Contents "+(6+i*2)+" 0 R >>");
+      obj(6+i*2,"<< /Length "+body.length+" >>\nstream\n"+body+"\nendstream")});
+    imgs.forEach(function(im,k){var no=imgBase+k;off[no]=len;push(no+" 0 obj\n<< /Type /XObject /Subtype /Image /Width "+im.w+" /Height "+im.h+" /ColorSpace /"+(im.comps===1?"DeviceGray":"DeviceRGB")+" /BitsPerComponent 8 /Filter /DCTDecode /Length "+im.bytes.length+" >>\nstream\n");pushb(im.bytes);push("\nendstream\nendobj\n")});
+    var total=imgBase+nI,xr=len;push("xref\n0 "+total+"\n0000000000 65535 f \n");
+    for(var k=1;k<total;k++)push(("0000000000"+off[k]).slice(-10)+" 00000 n \n");
+    push("trailer\n<< /Size "+total+" /Root 1 0 R >>\nstartxref\n"+xr+"\n%%EOF");
+    return new Blob(parts,{type:"application/pdf"})};
+  d.newPage();return d}
+
+function header(d,title,ref,sub){d.rect(0,0,d.W,78,BLK);d.rect(0,78,d.W,4,YEL);
+  d.text(d.M,38,"ATOMIC GARAGE",22,true,null,YEL);d.text(d.M,56,"Workshop, tuning and custom builds - Los Santos",9,false,null,[.8,.8,.8]);
+  d.text(d.R,34,title,13,true,"r",[1,1,1]);d.text(d.R,52,ref,11,true,"r",YEL);if(sub)d.text(d.R,66,sub,8,false,"r",[.8,.8,.8]);d.y=108}
+function kv(d,x,yy,k,v,w){d.text(x,yy,k.toUpperCase(),7,true,null,[.45,.45,.45]);wrap(v||"-",true,10,w||200).slice(0,2).forEach(function(l,i){d.text(x,yy+12+i*12,l,10,true)})}
+function secHead(d,t){d.need(40);d.y+=6;d.rect(d.M,d.y-11,d.R-d.M,18,[.93,.93,.93]);d.rect(d.M,d.y-11,4,18,YEL);d.text(d.M+10,d.y+2,t.toUpperCase(),9,true);d.y+=24}
+
+/* ---------- inspection report ---------- */
+function inspection(r){var v=r.vehicle||{},o=OVR[r.overall]||null,items=r.items||[],d=Doc("Atomic Garage - Inspection report "+(r.ref||""));
+  header(d,"VEHICLE INSPECTION REPORT",r.ref||"",TYPEN[r.type]||"");
+  var y0=d.y;kv(d,d.M,y0,"Vehicle",[v.manufacturer,v.model].filter(Boolean).join(" ")||"Vehicle",230);kv(d,d.M+250,y0,"Registration",v.plate||"-",110);kv(d,d.M+380,y0,"Colour",v.colour||"-",110);
+  kv(d,d.M,y0+38,"Inspection date",dt(r.date)||"-",230);kv(d,d.M+250,y0+38,"Inspected by",r.mechanic||"-",110);kv(d,d.M+380,y0+38,"Mileage",r.mileage!=null?Number(r.mileage).toLocaleString("en-US")+" mi":"-",110);
+  if(r.booking_reference)kv(d,d.M,y0+76,"Booking reference",r.booking_reference,230);kv(d,d.M+250,y0+76,"Inspection type",TYPEN[r.type]||"-",240);d.y=y0+112;
+  if(o){d.rect(d.M,d.y,d.R-d.M,52,o.c);d.rect(d.M,d.y,6,52,BLK);d.text(d.M+20,d.y+24,"OVERALL CONDITION: "+o.t,16,true,null,[1,1,1]);d.text(d.M+20,d.y+41,o.d,9,false,null,[1,1,1]);d.y+=70}
+  var cnt={pass:0,advisory:0,fail:0,na:0};items.forEach(function(i){if(cnt[i.result]!=null)cnt[i.result]++});
+  [["pass","Passed"],["advisory","Advisory"],["fail","Failed"],["na","Not applicable"]].forEach(function(x,i){var bx=d.M+i*((d.R-d.M)/4);d.rect(bx,d.y,(d.R-d.M)/4-6,34,[.96,.96,.96]);d.rect(bx,d.y,4,34,RES[x[0]][1]);d.text(bx+12,d.y+22,String(cnt[x[0]]),16,true);d.text(bx+40,d.y+21,x[1],9,false,null,[.3,.3,.3])});d.y+=54;
+  if(r.summary){secHead(d,"Mechanic summary");d.wrapText(d.M,r.summary,10,false,d.R-d.M)}
+  var faults=items.filter(function(i){return i.result==="fail"||i.result==="advisory"});
+  secHead(d,"Identified faults and recommended repairs");
+  if(!faults.length){d.text(d.M,d.y,"No faults or advisory items were recorded.",10,false,null,[.3,.3,.3]);d.y+=16}
+  faults.sort(function(a,b){var o2={fail:0,advisory:1};return(o2[a.result]-o2[b.result])||(["critical","high","medium","low"].indexOf(a.severity)-["critical","high","medium","low"].indexOf(b.severity))}).forEach(function(i){
+    var ls=[];if(i.customer_note)ls=ls.concat(wrap(i.customer_note,false,9.5,d.R-d.M-24));var rl=i.recommended_repair?wrap("Recommended: "+i.recommended_repair,true,9.5,d.R-d.M-24):[];
+    d.need(30+(ls.length+rl.length)*12);var rc=RES[i.result][1];d.rect(d.M,d.y-10,4,22+(ls.length+rl.length)*12,rc);
+    d.text(d.M+12,d.y,i.label,10.5,true);d.chip(d.R,d.y,RES[i.result][0]+(i.severity?" - "+(SEV[i.severity]||"").toUpperCase():""),rc,"r");
+    d.text(d.M+12,d.y+12,CATN[i.category]||"",8,false,null,[.45,.45,.45]);d.y+=26;
+    ls.forEach(function(l){d.text(d.M+12,d.y,l,9.5,false);d.y+=12});rl.forEach(function(l){d.text(d.M+12,d.y,l,9.5,true,null,[.1,.1,.1]);d.y+=12});d.y+=8});
+  secHead(d,"Inspection results by system");
+  CATO.forEach(function(c){var rows=items.filter(function(i){return i.category===c});if(!rows.length)return;d.need(30);d.text(d.M,d.y,(CATN[c]||c).toUpperCase(),8,true,null,[.35,.35,.35]);d.y+=4;d.rule(d.y,[.7,.7,.7]);d.y+=13;
+    rows.forEach(function(i){d.need(16);d.text(d.M+6,d.y,i.label,9.5,false);var rs=RES[i.result]||RES.na;d.chip(d.R,d.y,rs[0],rs[1],"r");d.y+=16});d.y+=4});
+  var ph=(r.photos||[]).map(function(p){return{p:p,im:jpeg(p.img)}}).filter(function(x){return x.im});
+  if(ph.length){secHead(d,"Photographic evidence");var cw=(d.R-d.M-14)/2,ch=150,col2=0,rowY=d.y;
+    ph.forEach(function(x){if(col2===0){d.need(ch+34);rowY=d.y}var s=Math.min(cw/x.im.w,ch/x.im.h),w=x.im.w*s,h=x.im.h*s,bx=d.M+col2*(cw+14);
+      d.rect(bx,rowY,cw,ch,[.94,.94,.94]);d.image(x.im,bx+(cw-w)/2,rowY+(ch-h)/2,w,h);
+      var it=x.p.item_id?items.filter(function(i){return i.id===x.p.item_id})[0]:null,cap=[it&&it.label,x.p.caption].filter(Boolean).join(" - ");if(cap)d.text(bx,rowY+ch+11,wrap(cap,false,8,cw)[0],8,false,null,[.3,.3,.3]);
+      col2++;if(col2===2){col2=0;d.y=rowY+ch+22}});if(col2===1)d.y=rowY+ch+22}
+  d.need(50);d.y+=10;d.rule(d.y);d.y+=14;
+  wrap("This report records the condition of the vehicle on the date shown. Items marked Advisory should be monitored or repaired soon. Items marked Fail need repair. Work is only carried out after you authorise it.",false,8.5,d.R-d.M).forEach(function(l){d.text(d.M,d.y,l,8.5,false,null,[.4,.4,.4]);d.y+=11});
+  return d.build()}
+
+/* ---------- quotation ---------- */
+var QST={draft:"DRAFT",awaiting_approval:"AWAITING APPROVAL",awaiting_customer:"AWAITING YOUR RESPONSE",accepted:"ACCEPTED",partially_accepted:"PARTIALLY ACCEPTED",declined:"DECLINED",expired:"EXPIRED",cancelled:"CANCELLED",superseded:"SUPERSEDED",converted:"ACCEPTED"};
+function hrs(m){m=Math.round(m||0);var h=Math.floor(m/60),r=m%60;return h?h+" h"+(r?" "+r+" min":""):r+" min"}
+function quotation(q,biz){var d=Doc("Atomic Garage - Quotation "+q.ref+(q.version>1?" v"+q.version:""));
+  header(d,q.kind==="supplementary"?"ADDITIONAL REPAIR QUOTATION":"QUOTATION",q.ref+(q.version>1?"  version "+q.version:""),QST[q.status]||"");
+  var y0=d.y;kv(d,d.M,y0,"Prepared for",q.customer||"-",230);kv(d,d.M+250,y0,"Vehicle",[q.vehicle,q.plate].filter(Boolean).join(" - ")||"-",240);
+  kv(d,d.M,y0+38,"Issued",dt(q.issued_at)||"-",230);kv(d,d.M+250,y0+38,"Valid until",dt(q.valid_until)||"-",110);kv(d,d.M+380,y0+38,"Estimated completion",q.est_completion||"-",110);
+  kv(d,d.M,y0+76,"Booking reference",q.booking_reference||"-",230);kv(d,d.M+250,y0+76,"Prepared by",q.prepared_by||"-",240);d.y=y0+110;
+  if(q.title){d.text(d.M,d.y,q.title,12,true);d.y+=18}
+  var cx={q:380,u:460,a:d.R};function head(){d.rect(d.M,d.y-11,d.R-d.M,19,BLK);d.text(d.M+6,d.y+2,"Description",9,true,null,YEL);d.text(cx.q,d.y+2,"Qty",9,true,"r",YEL);d.text(cx.u,d.y+2,"Unit price",9,true,"r",YEL);d.text(cx.a-6,d.y+2,"Amount",9,true,"r",YEL);d.y+=24}
+  head();var KN={part:"Part",service:"Service",labour:"Labour",charge:"Charge"};
+  (q.lines||[]).forEach(function(l){var desc=l.description+(l.optional?"  (optional)":"");var ls=wrap(desc,false,10,cx.q-d.M-60);var h=ls.length*13+(l.kind?10:0);d.need(h+8);if(d.y<60)head();
+    d.text(d.M+6,d.y,KN[l.kind]||"",7,true,null,[.45,.45,.45]);ls.forEach(function(s,i){d.text(d.M+44,d.y+i*13,s,10,false)});
+    var lab=l.kind==="labour",qty=lab?hrs(l.minutes):String(l.quantity),unit=lab?(q.hourly_rate!=null?money(q.hourly_rate)+"/h":"-"):(l.unit_price!=null?money(l.unit_price):""),amt=lab&&q.hourly_rate==null?"At invoice":money(l.line_total);
+    d.text(cx.q,d.y,qty,10,false,"r");d.text(cx.u,d.y,unit,10,false,"r");
+    var dec=l.accepted===true?"ACCEPTED":l.accepted===false?"NOT ACCEPTED":"";var c3=l.accepted===false?[.55,.55,.55]:[0,0,0];d.text(cx.a-6,d.y,amt,10,false,"r",c3);
+    d.y+=ls.length*13;if(dec&&q.customer_decision){d.text(d.M+44,d.y,dec,7,true,null,l.accepted?RES.pass[1]:RES.na[1]);d.y+=10}d.y+=4;d.rule(d.y-6,[.88,.88,.88])});
+  d.y+=8;function tot(label,val,bold,big){d.need(22);d.text(d.R-190,d.y,label,big?12:10,bold,null,bold?null:[.3,.3,.3]);d.text(d.R-6,d.y,val,big?12:10,bold,"r");d.y+=big?20:15}
+  tot("Parts and services",money((Number(q.parts_total)||0)));
+  tot(q.labour_unpriced?"Labour (rate not configured - not included)":"Labour (estimated)",q.labour_unpriced?"-":money(q.labour_total));
+  if(Number(q.charges_total)>0)tot("Additional charges",money(q.charges_total));
+  if(Number(q.discount_amount)>0)tot("Discount","-"+money(q.discount_amount));
+  d.rule(d.y-9,[.2,.2,.2]);d.y+=4;tot("Quoted total",money(q.total),true,true);
+  if(q.customer_decision&&q.accepted_total!=null){tot("Accepted total",money(q.accepted_total),true,true)}
+  if(q.labour_unpriced){d.y+=2;d.wrapText(d.M,"Labour hours are shown above. The garage has not set an hourly rate yet, so labour is priced when the invoice is prepared from the time actually recorded.",8.5,false,d.R-d.M,[.4,.4,.4],11)}
+  if(q.customer_notes){secHead(d,"Notes from the garage");d.wrapText(d.M,q.customer_notes,10,false,d.R-d.M)}
+  if(q.customer_decision){secHead(d,"Your decision");d.text(d.M,d.y,(q.customer_decision==="accepted"?"Accepted":q.customer_decision==="partial"?"Partially accepted":"Declined")+" on "+dtt(q.responded_at),10,true);d.y+=14;if(q.customer_message)d.wrapText(d.M,q.customer_message,9.5,false,d.R-d.M)}
+  d.need(60);d.y+=10;d.rule(d.y);d.y+=14;
+  ["This is a quotation, not an invoice. Accepting it does not create a payment. The final invoice reflects the authorised work actually completed, the parts used and the labour recorded.","Payments are made in character on GTA World. No real money is involved."].forEach(function(t){wrap(t,false,8.5,d.R-d.M).forEach(function(l){d.text(d.M,d.y,l,8.5,false,null,[.4,.4,.4]);d.y+=11})});
+  return d.build()}
+
+function download(blob,name){var a=document.createElement("a"),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(u);a.remove()},1500)}
+window.AGRPT={inspection:inspection,quotation:quotation,download:download,CATN:CATN,CATO:CATO,TYPEN:TYPEN,OVR:OVR,SEV:SEV,money:money,dt:dt,dtt:dtt,hrs:hrs,jpeg:jpeg};
+
+})();
+
+/*AGRPT-END*/</script>
 </body>
 </html>
