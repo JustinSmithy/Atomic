@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600&family=Big+Shoulders+Display:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=20261201">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -32,6 +32,7 @@
         <li><a class="nl" href="#home" data-r="home">Home</a></li>
         <li><a class="nl" href="#services" data-r="services">Services</a></li>
         <li><a class="nl" href="#gallery" data-r="gallery">Gallery</a></li>
+        <li><a class="nl" href="#parts" data-r="parts">Parts Store</a></li>
         <li><a class="nl" href="#careers" data-r="careers">Careers</a></li>
         <li id="navTeam" hidden><a class="nl" href="#team" data-r="team">Team</a></li>
         <li><a class="nl" href="#contact" data-r="contact">Contact</a></li>
@@ -49,7 +50,7 @@
           </ul>
         </li>
         <li><a class="btn cta" href="#book" data-r="book">Book a Service</a></li>
-        <li class="nav-staff"><a class="nl staff" id="staffLink" data-staff href="staff/">Staff Login</a></li>
+        <li class="nav-staff"><a class="nl staff" id="staffLink" data-staff href="staff/">Staff Portal</a></li>
       </ul>
     </nav>
   </div>
@@ -65,18 +66,19 @@
       <a class="btn sm" href="#book">Book a service</a>
     </div>
     <nav class="f-col" aria-label="Footer: explore"><h4>Explore</h4>
-      <a href="#services">Services</a><a href="#parts">Parts</a><a href="#gallery">Gallery</a><a href="#careers">Careers</a><a href="#contact">Contact</a>
+      <a href="#home">Home</a><a href="#services">Services</a><a href="#parts">Parts Store</a><a href="#gallery">Gallery</a><a href="#careers">Careers</a><a href="#contact">Contact</a>
     </nav>
     <nav class="f-col" aria-label="Footer: my requests"><h4>My requests</h4>
-      <a href="#book">Book a service</a><a href="#track">Track booking</a><a href="#history">Vehicle service history</a><a href="#application">Track application</a><a href="staff/" data-staff>Staff login</a>
+      <a href="#book">Book a service</a><a href="#track">Track booking</a><a href="#history">Vehicle service history</a><a href="#application">Track application</a><a href="staff/" data-staff>Staff portal</a>
     </nav>
     <div class="f-col f-info" id="ftInfo" aria-label="Garage details"></div>
   </div>
   <div class="in f-base"><span>&copy; Atomic Garage. In-character business for GTA World roleplay.</span></div>
 </footer>
+<a class="btn cta-xl m-cta" href="#book" data-mcta>Book a service</a>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="config.js"></script>
+<script src="config.js?v=20261201"></script>
 <script>/*INVDOC-START*/
 /* ===== Atomic Garage invoice document: real PDF (no libraries), HTML view and print =====
    Input (same for staff and customers):
@@ -458,7 +460,7 @@ function slotText(r){
 }
 function jobCard(s){
   var b=s.business||{},box=el("aside",{class:"jobcard","aria-labelledby":"jc-h"});
-  box.appendChild(el("div",{class:"jc-top"},[el("span",{class:"live","aria-hidden":"true"}),el("h2",{id:"jc-h",text:"Book your slot"})]));
+  box.appendChild(el("div",{class:"jc-top"},[el("span",{class:"live","aria-hidden":"true"}),el("h2",{id:"jc-h",text:"Workshop availability"})]));
   var next=el("p",{class:"jc-v",text:"Checking availability…"}),sub=el("p",{class:"jc-s"});
   box.appendChild(el("div",{class:"jc-row"},[el("p",{class:"jc-l",text:"Next free appointment"}),next,sub]));
   if(b.hours) box.appendChild(el("div",{class:"jc-row"},[el("p",{class:"jc-l",text:"Opening hours"}),el("p",{class:"jc-v sm",text:b.hours,style:"white-space:pre-line"})]));
@@ -484,21 +486,23 @@ function teamCard(m){
 function pageHome(){
   var f=document.createDocumentFragment(),host=el("div",{class:"home"});
   f.appendChild(host);
-  host.appendChild(el("div",{class:"skel",style:"height:420px"}));
+  host.appendChild(el("div",{class:"skel",style:"height:520px"}));
   withSite(function(s){
     var b=s.business||{},name=b.name||"Atomic Garage";
     host.textContent="";
-    var hero=el("section",{class:"hero2"});
+    /* 1. cinematic hero with live availability */
+    var hero=el("section",{class:"hero2 cine","aria-label":"Welcome"});
     hero.appendChild(atom("hero-atom"));
     hero.appendChild(el("div",{class:"hero-copy"},[
       el("div",{class:"chips"},[el("span",{class:"pill a",text:"GTA World"}),el("span",{class:"pill",text:"Repairs · Tuning · Builds · Towing"})]),
       el("h1",null,[document.createTextNode(name.split(" ")[0]||"Atomic"),el("br"),el("span",{text:name.split(" ").slice(1).join(" ")||"Garage"})]),
       el("p",{class:"hero-tag",text:b.tagline||"Your vehicle in expert hands. Send us a private service request and we'll come back to you with a decision."}),
-      el("div",{class:"btns"},[el("a",{class:"btn lg",href:"#book",text:"Book a service"}),el("a",{class:"btn alt lg",href:"#services",text:"Explore services"})]),
+      el("div",{class:"btns"},[el("a",{class:"btn lg cta-xl",href:"#book",text:"Book a service"}),el("a",{class:"btn alt lg",href:"#services",text:"Explore services"})]),
       el("ul",{class:"hero-pts"},["Every booking reviewed by management","Private tracking with your access code","Invoices available online"].map(function(t){return el("li",{text:t})}))
     ]));
     hero.appendChild(jobCard(s));
     host.appendChild(hero);
+    var ann=[];
     if(s.banner){
       var bn=s.banner,u=bn.cta_url&&(/^#/.test(bn.cta_url)?bn.cta_url:safeUrl(bn.cta_url));
       host.appendChild(el("aside",{class:"promo","aria-label":"Promotion"},[
@@ -506,33 +510,65 @@ function pageHome(){
         (u&&bn.cta_label)?el("a",{class:"btn",href:u,text:bn.cta_label,target:/^#/.test(u)?null:"_blank",rel:/^#/.test(u)?null:"noopener noreferrer"}):null]));
     }
     host.appendChild(el("div",{class:"hazard","aria-hidden":"true"}));
+    /* 2. featured services */
     var feat=(s.services||[]).filter(function(x){return x.featured}); if(!feat.length) feat=s.services||[];
     if(feat.length){
       host.appendChild(el("div",{class:"head row-h"},[el("div",null,[el("h2",{text:"Featured services"}),el("p",{text:"What we do best. Prices are starting points; management confirms the final quote."})]),el("a",{class:"btn alt sm",href:"#services",text:"All services"})]));
       host.appendChild(el("div",{class:"grid g"+Math.min(Math.max(feat.length,1),3)+" svc-grid"},feat.slice(0,6).map(function(x){return svcCard(x,true)})));
     }
-    var fg=(s.gallery||[]).filter(function(g){return g.featured&&mediaUrl(g.image_path)}).slice(0,6);
+    /* 3. workshop introduction: only what management has configured */
+    var gall=(s.gallery||[]).filter(function(g){return mediaUrl(g.image_path)}),cats=[];
+    (s.services||[]).forEach(function(x){if(x.category&&cats.indexOf(x.category)<0)cats.push(x.category)});
+    var introImg=gall.length?gall[0]:null;
+    host.appendChild(el("div",{class:"hazard","aria-hidden":"true"}));
+    host.appendChild(el("section",{class:"intro","aria-labelledby":"intro-h"},[
+      el("div",{class:"intro-copy"},[el("p",{class:"eyebrow",text:"The workshop"}),el("h2",{id:"intro-h",text:"Built around your vehicle"}),
+        el("p",{text:b.tagline||"Repairs, tuning, custom builds and towing for Los Santos drivers. Every request is reviewed by management before it is confirmed."}),
+        cats.length?el("ul",{class:"intro-cats"},cats.map(function(c){return el("li",{text:c})})):null,
+        el("div",{class:"btns"},[el("a",{class:"btn",href:"#book",text:"Book a service"}),el("a",{class:"btn alt",href:"#contact",text:"Find us"})])]),
+      introImg?el("figure",{class:"intro-fig"},[el("img",{src:mediaUrl(introImg.image_path),alt:introImg.alt||introImg.title,loading:"lazy",decoding:"async"}),el("figcaption",{text:introImg.title})]):el("div",{class:"intro-fig noimg","aria-hidden":"true"},[atom("empty-atom")])
+    ]));
+    /* 4. featured vehicle projects (management-controlled gallery items) */
+    var fg=gall.filter(function(g){return g.featured}).slice(0,6);
     if(fg.length){
       host.appendChild(el("div",{class:"hazard","aria-hidden":"true"}));
-      host.appendChild(el("div",{class:"head row-h"},[el("div",null,[el("h2",{text:"From the workshop"}),el("p",{text:"Recent work, straight from the bays."})]),el("a",{class:"btn alt sm",href:"#gallery",text:"Full gallery"})]));
-      host.appendChild(el("div",{class:"mosaic"},fg.map(function(g,i){return galTile(g,i,function(n){lightbox(fg,n)})})));
+      host.appendChild(el("div",{class:"head row-h"},[el("div",null,[el("h2",{text:"Featured vehicle projects"}),el("p",{text:"Recent work, straight from the bays."})]),el("a",{class:"btn alt sm",href:"#gallery",text:"Full gallery"})]));
+      host.appendChild(el("div",{class:"proj-grid"},fg.slice(0,3).map(function(g,i){
+        var ba=g.category==="before_after"&&mediaUrl(g.after_image_path);
+        var c=el("button",{type:"button",class:"proj","aria-label":"View "+g.title},[
+          el("span",{class:"proj-img"},[el("img",{src:mediaUrl(g.image_path),alt:g.alt||g.title,loading:"lazy",decoding:"async"}),ba?el("span",{class:"ba-badge",text:"Before / After"}):null]),
+          el("span",{class:"proj-b"},[el("em",{text:gcat(g.category)}),el("strong",{text:g.title}),g.description?el("span",{class:"proj-d",text:g.description}):null])]);
+        c.onclick=function(){lightbox(fg,i)};return c;})));
+      if(fg.length>3) host.appendChild(el("div",{class:"mosaic sp2"},fg.slice(3).map(function(g,i){return galTile(g,i+3,function(n){lightbox(fg,n)})})));
     }
+    /* 5. how booking works: the same six stages as the booking form */
     host.appendChild(el("div",{class:"hazard","aria-hidden":"true"}));
-    host.appendChild(el("div",{class:"head"},[el("h2",{text:"How booking works"})]));
-    var steps=[["1","Send a request","Tell us about you, your vehicle and the work. You receive a booking reference and a private access code."],
-               ["2","Management reviews","Every request starts as Pending. It is only confirmed once management approves it."],
-               ["3","Track privately","Use your reference and access code to see approvals, or a new time we propose."]];
-    host.appendChild(el("div",{class:"grid g3"},steps.map(function(x){
-      return el("div",{class:"card step"},[el("div",{class:"n",text:x[0]}),el("div",null,[el("h3",{text:x[1]}),el("p",{text:x[2]})])]);})));
+    host.appendChild(el("div",{class:"head"},[el("h2",{text:"How booking works"}),el("p",{text:"A short guided request. Nothing is confirmed until management approves it."})]));
+    var steps=[["Select a service","Choose the work you need and describe it."],["Vehicle information","Tell us the make, model and registration."],["Choose an appointment","Pick an available time, or request one."],
+               ["Your details","Give us a way to reach you."],["Review","Check everything before sending."],["Confirmation","You receive a reference and a private access code to track it."]];
+    host.appendChild(el("ol",{class:"steps6"},steps.map(function(x,i){return el("li",null,[el("span",{class:"n",text:String(i+1)}),el("div",null,[el("h3",{text:x[0]}),el("p",{text:x[1]})])])})));
+    /* 6. team */
     if(s.team_public&&s.team&&s.team.length){
       host.appendChild(el("div",{class:"hazard","aria-hidden":"true"}));
       host.appendChild(el("div",{class:"head row-h"},[el("div",null,[el("h2",{text:"Meet the team"})]),el("a",{class:"btn alt sm",href:"#team",text:"Full team"})]));
       host.appendChild(el("div",{class:"grid g3"},s.team.slice(0,3).map(teamCard)));
     }
-    var vis=el("section",{class:"visit card"},[
-      el("div",null,[el("h2",{text:"Visit the garage"}),
+    /* 7. latest announcements: only what management has published */
+    if(s.announcement){
+      host.appendChild(el("div",{class:"hazard","aria-hidden":"true"}));
+      host.appendChild(el("div",{class:"head"},[el("h2",{text:"Latest announcements"})]));
+      var al=el("div",{class:"ann-list"});
+      if(s.announcement) al.appendChild(el("article",{class:"card ann"},[el("span",{class:"pill a",text:"Notice"}),el("p",{text:s.announcement})]));
+      host.appendChild(al);
+    }
+    /* 8. contact and location */
+    var ct=[];
+    if(b.phone) ct.push(["Phone",b.phone]); if(b.email) ct.push(["Email",b.email]);
+    var vis=el("section",{class:"visit card","aria-labelledby":"visit-h"},[
+      el("div",null,[el("h2",{id:"visit-h",text:"Visit the garage"}),
         b.location?el("p",{text:b.location,style:"white-space:pre-line"}):el("p",{class:"muted",text:"Location details are coming soon."}),
-        b.hours?el("p",{class:"muted",text:b.hours,style:"white-space:pre-line"}):null]),
+        b.hours?el("p",{class:"muted",text:b.hours,style:"white-space:pre-line"}):null,
+        ct.length?el("dl",{class:"visit-ct"},ct.reduce(function(a,r){a.push(el("dt",{text:r[0]}));a.push(el("dd",{text:r[1]}));return a},[])):null]),
       el("div",{class:"btns"},[ safeUrl(b.map_url)?el("a",{class:"btn alt",href:safeUrl(b.map_url),target:"_blank",rel:"noopener noreferrer",text:"Open map"}):null,
         el("a",{class:"btn alt",href:"#contact",text:"Contact us"}),el("a",{class:"btn",href:"#book",text:"Book a service"})])]);
     host.appendChild(vis);
@@ -548,8 +584,15 @@ function pageServices(q){
     host.textContent="";
     var list=s.services||[],cats=[];
     list.forEach(function(x){ if(x.category&&cats.indexOf(x.category)<0) cats.push(x.category); });
-    var grid=el("div",{class:"grid g2 svc-grid"});
-    function draw(c){ grid.textContent=""; list.filter(function(x){return !c||x.category===c}).forEach(function(x){grid.appendChild(svcCard(x))}); }
+    var grid=el("div",{class:"grid g2 svc-grid"}),curCat="",term="",cnt=el("p",{class:"muted gcount","aria-live":"polite"});
+    var sb=el("input",{id:"sv-q",type:"search",placeholder:"Search services",maxlength:60,"aria-label":"Search services",class:"sv-search"});
+    function draw(c){ if(c!=null)curCat=c; grid.textContent=""; var t=term.toLowerCase().trim();
+      var shown=list.filter(function(x){return(!curCat||x.category===curCat)&&(!t||((x.title||"")+" "+(x.description||"")+" "+(x.category||"")+" "+(x.bullets||[]).join(" ")).toLowerCase().indexOf(t)>=0)});
+      shown.forEach(function(x){grid.appendChild(svcCard(x))});
+      cnt.textContent=shown.length+(shown.length===1?" service":" services");
+      if(!shown.length&&list.length)grid.appendChild(el("p",{class:"notice",text:"No services match your search."})); }
+    sb.addEventListener("input",function(){term=sb.value;draw()});
+    host.appendChild(sb);
     if(cats.length>1){
       var bar=el("div",{class:"filters",role:"group","aria-label":"Filter services"});
       [""].concat(cats).forEach(function(c){
@@ -559,7 +602,7 @@ function pageServices(q){
       });
       host.appendChild(bar);
     }
-    draw(""); host.appendChild(grid);
+    host.appendChild(cnt); draw(""); host.appendChild(grid);
     if(!list.length) host.appendChild(el("p",{class:"notice",text:"Our service list is being updated. You can still send a booking request."}));
     host.appendChild(el("div",{class:"card cta-strip sp2"},[
       el("div",null,[el("h3",{text:"Need parts?"}),el("p",{class:"muted",text:"Order parts online and collect them from the garage. We confirm using the contact details you give."})]),
@@ -595,6 +638,14 @@ function pageGallery(){
       b.onclick=function(){ [].forEach.call(bar.children,function(k){k.setAttribute("aria-pressed","false")}); b.setAttribute("aria-pressed","true"); draw(c[0]); };
       bar.appendChild(b);
     });
+    var ft=all.filter(function(g){return g.featured&&g.description}).slice(0,3);
+    if(ft.length){ host.appendChild(el("h2",{class:"gal-h",text:"Featured projects"}));
+      host.appendChild(el("div",{class:"proj-grid"},ft.map(function(g){ var ba=g.category==="before_after"&&mediaUrl(g.after_image_path);
+        var c=el("button",{type:"button",class:"proj","aria-label":"View "+g.title},[
+          el("span",{class:"proj-img"},[el("img",{src:mediaUrl(g.image_path),alt:g.alt||g.title,loading:"lazy",decoding:"async"}),ba?el("span",{class:"ba-badge",text:"Before / After"}):null]),
+          el("span",{class:"proj-b"},[el("em",{text:gcat(g.category)}),el("strong",{text:g.title}),el("span",{class:"proj-d",text:g.description})])]);
+        c.onclick=function(){lightbox(all,all.indexOf(g))};return c;})));
+      host.appendChild(el("h2",{class:"gal-h",text:"All photos"})); }
     host.appendChild(bar); host.appendChild(count); host.appendChild(grid); draw("");
   });
   return f;
@@ -719,9 +770,9 @@ function pageBook(q){
   /* ----- three-step wizard (same fields, validation and submit as before) ----- */
   var SI={repairs:"\uD83D\uDD27",tuning:"\u2699\uFE0F",custom_builds:"\uD83C\uDFA8",towing:"\uD83D\uDE9B"},prices={},cards={},cur=0,calOn=false;
   var alt=el("input",{id:"f-alt",type:"datetime-local",min:localInputMin()}); I.alt=alt;
-  var sum=el("dl",{class:"wz-sum"}),P=[0,1,2].map(function(){return el("div",{class:"wz-p"})});
-  var stepKeys=[["name","contact","vehicle","reg"],["service","desc"],["when","alt"]];
-  var prog=el("ol",{class:"wz-prog","aria-label":"Booking progress"},["Your details","Service","Appointment"].map(function(t,i){return el("li",null,[el("b",{text:String(i+1)}),el("span",{text:t})])}));
+  var sum=el("dl",{class:"wz-sum"}),P=[0,1,2,3,4].map(function(){return el("div",{class:"wz-p"})});
+  var stepKeys=[["service","desc"],["vehicle","reg"],["when","alt"],["name","contact"],[]];
+  var prog=el("ol",{class:"wz-prog","aria-label":"Booking progress"},["Service","Vehicle","Appointment","Your details","Review","Confirmation"].map(function(t,i){return el("li",null,[el("b",{text:String(i+1)}),el("span",{text:t})])}));
   var cg=el("div",{class:"wz-svcs",role:"group","aria-label":"Type of service"});
   SERVICES.forEach(function(sv){var b=el("button",{type:"button",class:"wz-svc","aria-pressed":"false"},[
       el("span",{class:"wz-ic","aria-hidden":"true",text:SI[sv[0]]||"\u2022"}),el("strong",{text:sv[1]}),el("span",{class:"muted",text:sv[2]}),el("em",{class:"wz-price"})]);
@@ -731,21 +782,23 @@ function pageBook(q){
   loadSettings().then(function(st){prices=(st&&st.service_prices)||{};Object.keys(cards).forEach(function(k){var t=prices[k];
     if(typeof t==="string"&&t.trim())cards[k].querySelector(".wz-price").textContent=t.trim()})}).catch(function(){});
 
-  P[0].appendChild(el("h2",{class:"wz-h",text:"Your details"}));
-  P[0].appendChild(el("div",{class:"row2"},[field("f-name","Character name",I.name),
-    field("f-contact","Contact information",I.contact,false,"In-character: phone number, email or other way to reach you.")]));
-  P[0].appendChild(el("div",{class:"row2"},[field("f-vehicle","Vehicle make and model",I.vehicle),field("f-reg","Vehicle registration",I.reg,true)]));
-  P[1].appendChild(el("h2",{class:"wz-h",text:"Choose a service"}));
-  P[1].appendChild(el("div",null,[cg,el("p",{class:"err",id:"f-service-e",role:"alert"})]));
-  P[1].appendChild(field("f-desc","Describe the work required",I.desc,false,"10 to 1950 characters."));
-  P[2].appendChild(el("h2",{class:"wz-h",text:"Appointment preferences"}));
+  P[0].appendChild(el("h2",{class:"wz-h",text:"Select a service"}));
+  P[0].appendChild(el("div",null,[cg,el("p",{class:"err",id:"f-service-e",role:"alert"})]));
+  P[0].appendChild(field("f-desc","Describe the work required",I.desc,false,"10 to 1950 characters."));
+  P[1].appendChild(el("h2",{class:"wz-h",text:"Vehicle information"}));
+  P[1].appendChild(el("div",{class:"row2"},[field("f-vehicle","Vehicle make and model",I.vehicle),field("f-reg","Vehicle registration",I.reg,true)]));
+  P[2].appendChild(el("h2",{class:"wz-h",text:"Choose an appointment"}));
   P[2].appendChild(field("f-when","Preferred time (request only)",whenBox,false,"Availability is not checked for this time. Management will confirm it or propose another time."));
   P[2].appendChild(field("f-alt","Alternative date and time",alt,true,"A backup in case your first choice isn't possible."));
-  P[2].appendChild(el("h3",{class:"wz-h",text:"Check your booking"}));P[2].appendChild(sum);
-  P[2].appendChild(el("p",{class:"notice",text:"Every appointment needs management approval. After you submit, your booking shows as Pending approval and is only confirmed once management approves it."}));
-  P[2].appendChild(hp);P[2].appendChild(msg);
+  P[3].appendChild(el("h2",{class:"wz-h",text:"Your details"}));
+  P[3].appendChild(el("div",{class:"row2"},[field("f-name","Character name",I.name),
+    field("f-contact","Contact information",I.contact,false,"In-character: phone number, email or other way to reach you.")]));
+  P[4].appendChild(el("h2",{class:"wz-h",text:"Review your booking"}));P[4].appendChild(sum);
+  P[4].appendChild(el("p",{class:"notice",text:"Every appointment needs management approval. After you submit, your booking shows as Pending approval and is only confirmed once management approves it."}));
+  P[4].appendChild(hp);P[4].appendChild(msg);
+  var sofar=el("p",{class:"wz-sofar","aria-live":"polite"});
   var back=el("button",{type:"button",class:"btn alt",text:"Back"}),next=el("button",{type:"button",class:"btn",text:"Continue"});
-  function stepOf(k){for(var i=0;i<3;i++)if(stepKeys[i].indexOf(k)>-1)return i;return 0}
+  function stepOf(k){for(var i=0;i<5;i++)if(stepKeys[i].indexOf(k)>-1)return i;return 0}
   function fmtD(d){return d&&!isNaN(d)?d.toLocaleString([],{dateStyle:"full",timeStyle:"short"}):"\u2013"}
   function summary(){sum.textContent="";var pr=prices[sel.value];
     [["Character",clean(I.name.value)],["Contact",clean(I.contact.value)],["Vehicle",clean(I.vehicle.value)+(clean(I.reg.value)?" ("+clean(I.reg.value)+")":"")],
@@ -754,11 +807,12 @@ function pageBook(q){
     ].forEach(function(r){sum.appendChild(el("dt",{text:r[0]}));sum.appendChild(el("dd",{text:r[1]}))})}
   function show(i,quiet){cur=i;P.forEach(function(x,j){x.hidden=j!==i});
     [].forEach.call(prog.children,function(li,j){li.className=j===i?"on":j<i?"done":""});
-    back.style.display=i?"":"none";next.style.display=i<2?"":"none";btn.style.display=i===2?"":"none";
-    if(i===2)summary();if(!quiet&&card.scrollIntoView)card.scrollIntoView({behavior:"smooth",block:"start"})}
+    back.style.display=i?"":"none";next.style.display=i<4?"":"none";btn.style.display=i===4?"":"none";
+    var bits=[SVC[sel.value],clean(I.vehicle.value),I.when.value&&!isNaN(new Date(I.when.value))?(calOn?fmt(I.when.value):fmtD(new Date(I.when.value))):""].filter(Boolean);sofar.textContent=bits.length?"So far: "+bits.join(" · "):"";
+    if(i===4)summary();if(!quiet&&card.scrollIntoView)card.scrollIntoView({behavior:"smooth",block:"start"})}
   function altText(){return alt.value&&!isNaN(new Date(alt.value))?"\n\nAlternative time requested: "+new Date(alt.value).toUTCString():""}
   back.onclick=function(){show(cur-1)};next.onclick=function(){if(validate(stepKeys[cur]))show(cur+1)};
-  form.appendChild(prog);P.forEach(function(x){form.appendChild(x)});
+  form.appendChild(prog);form.appendChild(sofar);P.forEach(function(x){form.appendChild(x)});
   form.appendChild(el("div",{class:"wz-nav"},[back,next,btn]));show(0,true);
   card.appendChild(form); f.appendChild(card);
   var slotSeq=0;
@@ -810,13 +864,13 @@ function pageBook(q){
   }
   form.addEventListener("submit",function(ev){
     ev.preventDefault();
-    if(cur<2){next.click();return}
+    if(cur<4){next.click();return}
     if(submitting) return;                    /* blocks double-clicks */
     msg.textContent=""; msg.className="";
     var payload=validate(); if(!payload) return;
     submitting=true; btn.disabled=true; btn.textContent="Sending…";
     rpc("submit_booking",{p:payload}).then(function(r){
-      if(r&&r.ok){ showReceipt(card,r); return; }
+      if(r&&r.ok){ showReceipt(card,r); var dp=prog.cloneNode(true);[].forEach.call(dp.children,function(li){li.className="done"});dp.setAttribute("aria-label","Booking progress: complete");card.insertBefore(dp,card.firstChild); return; }
       var k=r&&codeMap[r.error];
       if(k){ show(stepOf(k)); setErr(k,r.message); I[k].focus(); }
       else { msg.className="notice bad"; msg.textContent=(r&&r.message)||"We couldn't send your request. Please try again."; }
@@ -934,9 +988,23 @@ function oneQuote(b,tok,q,reload,ro){
   if(open){wrap.appendChild(el("label",{for:"qm-"+q.id,text:"Message to the garage",style:"margin-top:10px"}));wrap.appendChild(ask)}
   wrap.appendChild(bar);wrap.appendChild(msgEl);return wrap}
 
+function trackTabs(active){
+  var T=[["track","Track Booking"],["history","Vehicle Service History"],["application","Track Application"]];
+  var n=el("div",{class:"tc-tabs",role:"navigation","aria-label":"Customer tracking centre"},T.map(function(t){return el("a",{href:"#"+t[0],class:"tc-tab","aria-current":t[0]===active?"page":null,text:t[1]})}));
+  n.appendChild(el("span",{class:"tc-tab tc-off",title:"Parts orders are confirmed by the garage using the contact details you gave; online order tracking is not available.","aria-disabled":"true",text:"Parts orders: by contact"}));
+  return el("div",{class:"tc"},[el("p",{class:"eyebrow",text:"Customer tracking centre"}),n]);
+}
+function jumpBar(out){
+  var bar=el("div",{class:"tc-jump",role:"navigation","aria-label":"Sections of your booking",hidden:true});
+  var L=[["trk-main","Booking details"],["trk-insp","Inspection"],["trk-quo","Quotations"],["trk-inv","Invoices"],["trk-hist","History"]];
+  var sig="";function upd(){var have=L.filter(function(x){return out.querySelector("#"+x[0])});var k=have.map(function(x){return x[0]}).join();if(k===sig)return;sig=k;bar.textContent="";
+    have.forEach(function(x){bar.appendChild(el("a",{href:"#"+x[0],text:x[1],onclick:function(e){e.preventDefault();var t=out.querySelector("#"+x[0]);if(t){t.scrollIntoView({behavior:"smooth",block:"start"});try{t.setAttribute("tabindex","-1");t.focus({preventScroll:true})}catch(er){}}}}))});
+    bar.hidden=have.length<2}
+  try{new MutationObserver(upd).observe(out,{childList:true,subtree:true})}catch(e){}
+  return bar}
 function pageTrack(q){
   var f=document.createDocumentFragment();
-  f.appendChild(head("Track your booking","Enter your booking reference and private access code."));
+  f.appendChild(trackTabs("track"));f.appendChild(head("Track your booking","Enter your booking reference and private access code."));
   if(!configured()){ f.appendChild(el("p",{class:"notice bad",text:"Tracking isn't available yet."})); return f; }
   var out=el("div",{class:"sp",role:"region","aria-live":"polite"});
   var ref=el("input",{id:"t-ref",maxlength:"20",autocomplete:"off",placeholder:"AG-XXXXXX",value:q.ref||"",style:"text-transform:uppercase"});
@@ -972,7 +1040,7 @@ function pageTrack(q){
     box.appendChild(el("h4",{text:"Action needed",class:"trk-h4"}));box.appendChild(el("div",{id:"trk-needs",role:"status"}));return box}
   function render(b){
     out.textContent="";
-    out.appendChild(topCard(b));
+    out.appendChild(topCard(b));out.appendChild(jumpBar(out));
     if(b.status==="alternative_proposed")need("alt","Confirm or decline the new time proposed by the garage","Use the buttons in the booking details below","#trk-main");
     if(b.status==="approved"&&b.reschedule_proposed_at)need("resch","Confirm your new appointment time","Your current appointment stays until you confirm","#trk-main");
     needDraw();
@@ -1098,7 +1166,7 @@ function pageTrack(q){
 /* ---------- vehicle service history (customer view, reference + access code) ---------- */
 function pageHistory(q){
   var f=document.createDocumentFragment();
-  f.appendChild(head("Vehicle service history","Enter the reference and private access code from one of your bookings to see the completed work on that vehicle."));
+  f.appendChild(trackTabs("history"));f.appendChild(head("Vehicle service history","Enter the reference and private access code from one of your bookings to see the completed work on that vehicle."));
   if(!configured()){ f.appendChild(el("p",{class:"notice bad",text:"This isn't available yet."})); return f; }
   var out=el("div",{class:"sp",role:"region","aria-live":"polite"});
   var ref=el("input",{id:"h-ref",maxlength:"20",autocomplete:"off",placeholder:"AG-XXXXXX",value:q.ref||"",style:"text-transform:uppercase"});
@@ -1218,6 +1286,11 @@ function pageCareers(q){
   })));
   f.appendChild(el("div",{class:"hazard","aria-hidden":"true"}));
 
+  /* ----- application process ----- */
+  f.appendChild(el("section",{class:"c-anchor c-sec","aria-labelledby":"c-proc-h"},[el("div",{class:"head"},[el("h2",{id:"c-proc-h",text:"How applying works"}),el("p",{text:"Open roles are shown below. Every application is read by management."})]),
+    el("ol",{class:"steps6 c-proc"},[["Choose a role","Pick an open position and read what it involves."],["Apply","Fill in the short form and answer the role questions."],["Reference and code","You receive a reference and a private access code."],
+      ["Management review","Management reviews your application and may invite you to an interview."],["Interview","If invited, you choose from the times offered and confirm online."],["Decision","Track every stage on the Application Status page."]].map(function(x,i){return el("li",null,[el("span",{class:"n",text:String(i+1)}),el("div",null,[el("h3",{text:x[0]}),el("p",{text:x[1]})])])})),
+    el("p",{class:"c-sub"},[el("a",{class:"btn alt",href:"#application",text:"Track an application"})])]));
   /* ----- positions + application wizard ----- */
   pos.appendChild(el("div",{class:"head"},[el("h2",{id:"c-pos-h",text:"Open positions"}),
     el("p",{text:"Pick a role, tell us about yourself and answer a few questions. Management reviews every application, and recruitment for each role is opened and closed by management."})]));
@@ -1438,7 +1511,7 @@ function myZone(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||"
 function localInputMin(){var d=new Date(Date.now()+6e4);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)}
 function pageAppTrack(q){
   var f=document.createDocumentFragment();
-  f.appendChild(head("Application status","Enter the reference and private access code you were given when you applied."));
+  f.appendChild(trackTabs("application"));f.appendChild(head("Application status","Enter the reference and private access code you were given when you applied."));
   if(!configured()){ f.appendChild(el("p",{class:"notice bad",text:"Tracking isn't available yet."})); return f; }
   var out=el("div",{class:"sp",role:"region","aria-live":"polite"});
   var ref=el("input",{id:"a-ref",maxlength:"20",autocomplete:"off",placeholder:"AP-XXXXXX",value:q.ref||"",style:"text-transform:uppercase"});
@@ -1554,48 +1627,70 @@ function pageAppTrack(q){
   return f;
 }
 function pageParts(){
-  var f=document.createDocumentFragment(),basket={},money=function(n){return"$"+Number(n).toFixed(2)};
-  f.appendChild(head("Parts","Order parts and collect them from the garage. We confirm using the contact details you give."));
-  var wrap=el("div"),sum=el("p",{class:"notice",text:"Your basket is empty."}),form=el("div",{class:"card sp"}),done=el("div");
-  var inp=function(id,t,max){return el("input",{id:id,type:"text",maxlength:max,autocomplete:"off"})};
-  var nm=inp("p-name",0,60),ct=inp("p-contact",0,120),nt=el("textarea",{id:"p-note",maxlength:500,rows:3}),err=el("p",{class:"notice",style:"display:none"});
+  var f=document.createDocumentFragment(),basket={},money=function(n){return"$"+Number(n).toFixed(2)},parts=[],cat="",q="",sort="name";
+  f.appendChild(head("Parts Store","Browse the catalogue, add what you need and send an order. No payment is taken online: we contact you to arrange collection."));
+  var layout=el("div",{class:"pt-layout"}),main=el("div",{class:"pt-main"}),side=el("aside",{class:"pt-side","aria-label":"Your order"}),done=el("div");
+  var bar=el("div",{class:"pt-bar"}),cats=el("div",{class:"filters",role:"group","aria-label":"Part categories"}),cnt=el("p",{class:"muted gcount","aria-live":"polite"}),grid=el("div",{class:"pt-grid"});
+  var search=el("input",{id:"pt-q",type:"search",placeholder:"Search parts",maxlength:60,"aria-label":"Search parts"}),srt=el("select",{id:"pt-s","aria-label":"Sort parts"},[el("option",{value:"name",text:"Name A–Z"}),el("option",{value:"low",text:"Price: low to high"}),el("option",{value:"high",text:"Price: high to low"})]);
+  bar.appendChild(search);bar.appendChild(srt);main.appendChild(bar);main.appendChild(cats);main.appendChild(cnt);main.appendChild(grid);
+  var bl=el("div",{class:"pt-lines"}),tot=el("p",{class:"pt-total"}),form=el("div",{class:"pt-form"}),clr=el("button",{type:"button",class:"btn alt sm",text:"Clear order"});
+  var inp=function(id,max){return el("input",{id:id,type:"text",maxlength:max,autocomplete:"off"})};
+  var nm=inp("p-name",60),ct=inp("p-contact",120),nt=el("textarea",{id:"p-note",maxlength:500,rows:3}),err=el("p",{class:"notice bad",role:"alert",style:"display:none"});
   var send=el("button",{type:"button",class:"btn",text:"Send order"});
-  form.appendChild(field("p-name","Character name",nm));form.appendChild(field("p-contact","Contact (in character)",ct));
-  form.appendChild(field("p-note","Note (optional)",nt,true));form.appendChild(err);form.appendChild(send);form.style.display="none";
-  var parts=[];
-  function upd(){var ids=Object.keys(basket).filter(function(k){return basket[k]>0}),t=0,n=0;
-    ids.forEach(function(k){var p=parts.filter(function(x){return x.id===k})[0];if(p){t+=p.price*basket[k];n+=basket[k]}});
-    sum.textContent=n?n+" item"+(n>1?"s":"")+" \u2013 total "+money(t):"Your basket is empty.";form.style.display=n?"":"none"}
+  form.appendChild(field("p-name","Character name",nm));form.appendChild(field("p-contact","Contact (in character)",ct));form.appendChild(field("p-note","Note (optional)",nt,true));form.appendChild(err);form.appendChild(send);
+  var sum=el("p",{class:"notice",text:"Your basket is empty."});
+  side.appendChild(el("h2",{text:"Your order"}));side.appendChild(sum);side.appendChild(bl);side.appendChild(tot);side.appendChild(clr);side.appendChild(form);
+  layout.appendChild(main);layout.appendChild(side);f.appendChild(layout);f.appendChild(done);
+  function byId(id){return parts.filter(function(x){return x.id===id})[0]}
+  function upd(){var ids=Object.keys(basket).filter(function(k){return basket[k]>0}),t=0,n=0;bl.textContent="";
+    ids.forEach(function(k){var p=byId(k);if(!p)return;t+=p.price*basket[k];n+=basket[k];bl.appendChild(el("div",{class:"pt-line"},[el("span",{text:basket[k]+" × "+p.name}),el("b",{text:money(p.price*basket[k])})]))});
+    sum.textContent=n?n+" item"+(n>1?"s":"")+" in your order":"Your basket is empty.";sum.className=n?"muted":"notice";
+    tot.textContent=n?"Total "+money(t):"";clr.style.display=n?"":"none";form.style.display=n?"":"none";
+    [].forEach.call(grid.querySelectorAll("[data-q]"),function(e){e.textContent=basket[e.dataset.q]||0});
+    var m=$("#pt-mobile");if(m)m.textContent=n?"View order ("+n+")":"";}
+  function draw(){grid.textContent="";var term=q.toLowerCase().trim();
+    var list=parts.filter(function(p){return(!cat||p.category===cat)&&(!term||(p.name+" "+(p.description||"")+" "+(p.category||"")).toLowerCase().indexOf(term)>=0)});
+    list.sort(function(a,b){return sort==="low"?a.price-b.price:sort==="high"?b.price-a.price:String(a.name).localeCompare(String(b.name))});
+    cnt.textContent=list.length+(list.length===1?" part":" parts");
+    if(!list.length){grid.appendChild(el("p",{class:"notice",text:"No parts match your search."}));return}
+    list.forEach(function(p){var c=el("article",{class:"card pt-card"}),mx=typeof p.max_qty==="number"?p.max_qty:50;
+      c.appendChild(p.image_url?el("img",{src:p.image_url,alt:p.name,loading:"lazy",decoding:"async",class:"pt-img"}):el("div",{class:"pt-img noimg","aria-hidden":"true"},[atom("svc-atom")]));
+      var body=el("div",{class:"pt-body"});
+      if(p.category)body.appendChild(el("span",{class:"pill a",text:p.category}));
+      body.appendChild(el("h3",{text:p.name}));if(p.description)body.appendChild(el("p",{class:"pt-d",text:p.description}));
+      var st=p.stock_status;body.appendChild(el("p",{class:"pt-meta"},[el("strong",{class:"pt-price",text:money(p.price)}),el("span",{class:"pill "+(st==="out_of_stock"?"bad":st==="low_stock"?"warn":"ok"),text:st==="out_of_stock"?"Out of stock":st==="low_stock"?"Low stock":st==="in_stock"?"In stock":"Available"})]));
+      if(st==="out_of_stock"){c.appendChild(body);grid.appendChild(c);return}
+      var row=el("div",{class:"pt-step"}),qq=el("strong",{text:String(basket[p.id]||0),"data-q":p.id,"aria-live":"polite"}),m=el("button",{type:"button",class:"btn sm alt",text:"−"}),a=el("button",{type:"button",class:"btn sm",text:"+"});
+      m.setAttribute("aria-label","Remove one "+p.name);a.setAttribute("aria-label","Add one "+p.name);
+      m.onclick=function(){basket[p.id]=Math.max((basket[p.id]||0)-1,0);upd()};
+      a.onclick=function(){basket[p.id]=Math.min((basket[p.id]||0)+1,Math.min(50,mx));upd()};
+      row.appendChild(m);row.appendChild(qq);row.appendChild(a);body.appendChild(row);c.appendChild(body);grid.appendChild(c)});
+  }
+  search.addEventListener("input",function(){q=search.value;draw()});srt.addEventListener("change",function(){sort=srt.value;draw()});
+  clr.onclick=function(){basket={};upd()};
   send.onclick=function(){err.style.display="none";send.disabled=true;
-    var items=Object.keys(basket).filter(function(k){return basket[k]>0}).map(function(k){return{id:k,qty:basket[k]}});
+    var items=Object.keys(basket).filter(function(k){return basket[k]>0}).map(function(k){return{id:k,qty:basket[k]}}),lines=items.map(function(i){var p=byId(i.id);return i.qty+" × "+(p?p.name:"Part")});
     rpc("submit_part_order",{p:{character_name:nm.value,contact:ct.value,note:nt.value,website:"",items:items}}).then(function(r){
       send.disabled=false;
-      if(r&&r.ok){wrap.style.display=form.style.display=sum.style.display="none";
-        done.appendChild(el("div",{class:"notice",text:"Order "+r.reference+" received \u2013 total "+money(r.total)+". Save this reference. We will contact you to arrange collection."}))}
+      if(r&&r.ok){layout.style.display="none";
+        done.appendChild(el("section",{class:"card pt-done",role:"status"},[el("span",{class:"pill ok",text:"Order received"}),el("h2",{text:"Order "+r.reference}),
+          el("ul",null,lines.map(function(l){return el("li",{text:l})})),el("p",{class:"pt-total",text:"Total "+money(r.total)}),
+          el("p",{text:"Save this reference. We will contact you using the details you gave to arrange collection. No payment has been taken online."}),
+          el("div",{class:"btns"},[el("a",{class:"btn",href:"#parts",text:"Back to the Parts Store",onclick:function(){setTimeout(route,0)}}),el("a",{class:"btn alt",href:"#home",text:"Home"})])]));window.scrollTo(0,0)}
       else{err.textContent=(r&&r.message)||"Could not send your order.";err.style.display=""}
     }).catch(function(){send.disabled=false;err.textContent="Could not reach the server. Try again.";err.style.display=""})};
-  f.appendChild(wrap);f.appendChild(sum);f.appendChild(form);f.appendChild(done);
-  wrap.appendChild(el("div",{class:"skel"}));
-  rpc("list_parts",{}).then(function(r){wrap.innerHTML="";
-    if(!Array.isArray(r)||!r.length){wrap.appendChild(el("p",{class:"notice",text:"No parts are listed right now. Please check back soon."}));return}
-    parts=r;var g=el("div",{class:"grid g2"});
-    r.forEach(function(p){var c=el("div",{class:"card"}),q=el("strong",{text:"0",style:"min-width:2ch;text-align:center"});
-      if(p.image_url)c.appendChild(el("img",{src:p.image_url,alt:p.name,loading:"lazy",style:"width:100%;height:170px;object-fit:cover;border-radius:8px;margin-bottom:10px"}));
-      c.appendChild(el("h3",{text:p.name}));if(p.description)c.appendChild(el("p",{text:p.description}));
-      c.appendChild(el("p",{style:"font-weight:700",text:money(p.price)}));
-      var mx=typeof p.max_qty==="number"?p.max_qty:50;
-      if(p.stock_status==="out_of_stock"){c.appendChild(el("p",{class:"notice bad",text:"Out of stock"}));g.appendChild(c);return}
-      if(p.stock_status==="low_stock")c.appendChild(el("p",{class:"notice",text:"Low stock \u2013 only a few left"}));
-      var row=el("div",{class:"btns"}),m=el("button",{type:"button",class:"btn sm alt",text:"\u2212"}),a=el("button",{type:"button",class:"btn sm",text:"+"});
-      m.setAttribute("aria-label","Remove one "+p.name);a.setAttribute("aria-label","Add one "+p.name);
-      m.onclick=function(){basket[p.id]=Math.max((basket[p.id]||0)-1,0);q.textContent=basket[p.id];upd()};
-      a.onclick=function(){basket[p.id]=Math.min((basket[p.id]||0)+1,Math.min(50,mx));q.textContent=basket[p.id];upd()};
-      row.appendChild(m);row.appendChild(q);row.appendChild(a);c.appendChild(row);g.appendChild(c)});
-    wrap.appendChild(g)}).catch(function(){wrap.innerHTML="";wrap.appendChild(el("p",{class:"notice",text:"Parts could not be loaded. Please try again later."}))});
+  main.appendChild(el("div",{class:"skel"}));
+  rpc("list_parts",{}).then(function(r){var sk=main.querySelector(".skel");if(sk)sk.remove();
+    if(!Array.isArray(r)||!r.length){grid.appendChild(el("p",{class:"notice",text:"No parts are listed right now. Please check back soon."}));bar.hidden=true;side.hidden=true;return}
+    parts=r;var cl=[];r.forEach(function(p){if(p.category&&cl.indexOf(p.category)<0)cl.push(p.category)});
+    if(cl.length>1)[""].concat(cl.sort()).forEach(function(c){var b=el("button",{type:"button",class:"chip","aria-pressed":c===""?"true":"false",text:c||"All parts"});
+      b.onclick=function(){[].forEach.call(cats.children,function(k){k.setAttribute("aria-pressed","false")});b.setAttribute("aria-pressed","true");cat=c;draw()};cats.appendChild(b)});
+    draw();upd()}).catch(function(){var sk=main.querySelector(".skel");if(sk)sk.remove();grid.appendChild(el("p",{class:"notice",text:"Parts could not be loaded. Please try again later."}))});
+  upd();
   return f;
 }
 var PAGES={home:pageHome,team:pageTeam,services:pageServices,parts:pageParts,careers:pageCareers,application:pageAppTrack,gallery:pageGallery,book:pageBook,contact:pageContact,track:pageTrack,history:pageHistory};
-var TITLES={home:"Atomic Garage",team:"Meet the Team",services:"Our Services",parts:"Parts",careers:"Careers",application:"Application Status",gallery:"Gallery",book:"Book a Service",contact:"Contact",track:"Track Booking",history:"Vehicle Service History"};
+var TITLES={home:"Atomic Garage",team:"Meet the Team",services:"Our Services",parts:"Parts Store",careers:"Careers",application:"Application Status",gallery:"Gallery",book:"Book a Service",contact:"Contact",track:"Track Booking",history:"Vehicle Service History"};
 function route(){
   var h=location.hash.replace(/^#/,"")||"home";
   var parts=h.split("?"), r=parts[0], q={};
@@ -1603,7 +1698,7 @@ function route(){
   if(!PAGES[r]) r="home";
   closeLb(); main.textContent=""; main.className="pg-"+r+((r==="book"||r==="track"||r==="application"||r==="history")?" narrow":""); main.appendChild(PAGES[r](q));
   document.title=(r==="home"?"Atomic Garage — Repairs, Tuning, Custom Builds & Towing":TITLES[r]+" — Atomic Garage");
-  var navR=(r==="parts")?"services":r;   /* Parts has no top-level link: it lives under Services */
+  var navR=r;
   document.querySelectorAll("#nav [data-r]").forEach(function(a){ if(a.dataset.r===navR) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
   var grp=$("#reqBtn"); if(grp){ if((grp.dataset.group||"").split(" ").indexOf(navR)>-1) grp.setAttribute("aria-current","page"); else grp.removeAttribute("aria-current"); }
   closeNav();
