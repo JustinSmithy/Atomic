@@ -50,10 +50,14 @@ function loadCur(id){return call("invoice_get",{p_id:id}).then(function(r){
   if(!r||!r.ok){IV.err=msg(r,"Could not open that invoice.");return}
   IV.cur=r;IV.ed=r.invoice.status==="draft"?mkEd(r):null;IV.pf={amount:String(r.invoice.balance||"")};IV.rev=null;IV.voidOpen=false;IV.arm="";IV.prev=false;IV.f={}})}
 function loadBk(id){if(IV.bkL[id])return;IV.bkL[id]=1;call("invoice_for_booking",{p_booking:id}).then(function(r){delete IV.bkL[id];IV.bk[id]=r&&r.ok?r:{ok:false,message:msg(r)};refresh()})}
-function loadList(){var f={q:IV.q,status:IV.status,from:IV.from||null,to:IV.to||null,limit:300};
- return Promise.all([call("invoice_list",{p:f}),call("invoice_list",{p:{limit:500}}),call("invoice_settings_get",{}),X.loadList?X.loadList().catch(function(){}):0]).then(function(a){
-  IV.lerr=a[0]&&a[0].ok?"":msg(a[0],"Could not load invoices.");IV.list=a[0]&&a[0].ok?a[0].rows:[];IV.sum=a[1]&&a[1].ok?a[1].summary:null;
-  IV.ids={};if(a[1]&&a[1].ok)a[1].rows.forEach(function(x){if(x.status!=="voided")IV.ids[x.booking_id]=1});IV.set=a[2]&&a[2].ok?a[2].settings:null;IV.loaded=true})}
+var IPS=X.pgState("invoices",function(){loadPage().then(draw)});
+function loadPage(){var f={q:IV.q,status:IV.status,from:IV.from||null,to:IV.to||null,limit:IPS.ps,offset:IPS.pg*IPS.ps};
+ return call("invoice_list",{p:f}).then(function(r){
+  if(r&&r.ok&&!r.rows.length&&r.total>0&&IPS.pg>0){IPS.pg=Math.max(0,Math.ceil(r.total/IPS.ps)-1);return loadPage()}
+  IV.lerr=r&&r.ok?"":msg(r,"Could not load invoices.");IV.list=r&&r.ok?r.rows:[];IV.total=r&&r.ok?r.total:0;if(r&&r.ok)IV.sum=r.summary})}
+function loadList(){
+ return Promise.all([loadPage(),call("invoice_invoiced_booking_ids",{}),call("invoice_settings_get",{}),X.loadList?X.loadList().catch(function(){}):0]).then(function(a){
+  IV.ids={};if(a[1]&&a[1].ok)(a[1].ids||[]).forEach(function(id){IV.ids[id]=1});IV.set=a[2]&&a[2].ok?a[2].settings:null;IV.loaded=true})}
 function after(id,okText,bk){IV.ok=okText||"";IV.err="";var p=id?loadCur(id):Promise.resolve();
   return p.then(function(){var b=bk||(IV.cur&&IV.cur.invoice.booking_id),q=[];
    if(b){delete IV.bk[b];q.push(call("invoice_for_booking",{p_booking:b}).then(function(r){if(r&&r.ok)IV.bk[b]=r}))}
@@ -116,6 +120,7 @@ function detail(scope){var r=IV.cur;if(!r)return"";var i=r.invoice,E=IV.ed,dr=i.
   if(i.status!=="voided")h+='<div class="ivc-box"><h4>Void invoice</h4>'+(IV.voidOpen?'<p class="note">Voiding keeps the invoice and its number on record. '+((r.payments||[]).some(function(p){return!p.reversed})?'<b>Recorded payments must be reversed first</b> so the money is accounted for.':'')+'</p><label for="ivc-vr">Reason (required, at least 5 characters)</label><input id="ivc-vr" data-ivf="void" maxlength="300" value="'+esc(fv("void"))+'"><div class="ivc-btns"><button class="alt bk-danger" data-invc="voidgo">Void this invoice</button><button class="alt" data-invc="voidclose">Cancel</button></div>':'<button class="alt sm" data-invc="voidopen">Void invoice…</button>')+'</div>'}
  if(IV.prev)h+='<div class="ivc-prev">'+D.html(doc)+'</div>';
  var ev=r.events||[];h+='<div class="ivc-box"><h4>History</h4>'+(ev.length?'<ol class="bk-tl ivc-ev">'+ev.slice().reverse().map(function(e){return'<li><b>'+esc(EVL[e.action]||e.action)+'</b><small>'+esc(X.ft(e.at))+' · '+esc(e.actor_name)+'</small>'+(eventText(e)?'<span>'+esc(eventText(e))+'</span>':"")+'</li>'}).join("")+'</ol>':'<p class="note">No history.</p>')+'</div></div>';
+ if(window.AGFIN3&&i.booking_id)h+=window.AGFIN3.jobHtml({id:i.booking_id});
  return h}
 
 /* ---------- booking tab ---------- */
@@ -140,7 +145,7 @@ function chip(n,l,f,money_){return'<button type="button" class="alt iv-chip'+(IV
 function settingsHtml(){var s=IV.set||{};inject();
  return'<div class="card sp"><div class="ivc-head"><h3 class="hd" style="font-size:26px;margin:0">Invoice settings</h3><button class="alt sm" data-invc="setopen">'+(IV.setOpen?"Hide":(s.hourly_rate==null?"Set hourly rate":"Edit"))+'</button></div>'+
   '<p class="note">Hourly labour rate: <b>'+(s.hourly_rate==null?'Not set — labour lines are created without a price and invoices cannot be issued until you set the rate or enter prices':money(s.hourly_rate)+' per hour')+'</b> · billed in '+(s.billing_step_minutes||15)+'-minute steps (time is rounded up).</p>'+
-  (IV.setOpen?(IV.setErr?'<div class="jb-err" role="alert">'+esc(IV.setErr)+'</div>':"")+(IV.setOk?'<div class="bk-note good" role="status">'+esc(IV.setOk)+'</div>':"")+'<div class="ivc-f"><div><label for="ivs-r">Hourly labour rate ($, empty = not set)</label><input id="ivs-r" data-ivs="hourly_rate" type="number" min="0" step="0.01" value="'+esc(fv("s_hourly_rate",s.hourly_rate==null?"":s.hourly_rate))+'"></div>'+
+  (IV.setOpen?(window.AGHELP?window.AGHELP.html("labour-rate"):"")+(IV.setErr?'<div class="jb-err" role="alert">'+esc(IV.setErr)+'</div>':"")+(IV.setOk?'<div class="bk-note good" role="status">'+esc(IV.setOk)+'</div>':"")+'<div class="ivc-f"><div><label for="ivs-r">Hourly labour rate ($, empty = not set)</label><input id="ivs-r" data-ivs="hourly_rate" type="number" min="0" step="0.01" value="'+esc(fv("s_hourly_rate",s.hourly_rate==null?"":s.hourly_rate))+'"></div>'+
    '<div><label for="ivs-s">Billing increment</label><select id="ivs-s" data-ivs="billing_step_minutes">'+[5,10,15,30,60].map(function(m){return'<option value="'+m+'"'+(String(fv("s_billing_step_minutes",s.billing_step_minutes||15))===String(m)?" selected":"")+'>'+m+' minutes</option>'}).join("")+'</select></div>'+
    '<div><label for="ivs-b">Business name on invoices</label><input id="ivs-b" data-ivs="business_name" maxlength="80" value="'+esc(fv("s_business_name",s.business_name||""))+'"></div></div>'+
    '<div class="ivc-f sp"><div><label for="ivs-t">Payment terms (optional)</label><textarea id="ivs-t" data-ivs="payment_terms" maxlength="500" rows="2">'+esc(fv("s_payment_terms",s.payment_terms||""))+'</textarea></div><div><label for="ivs-f">Footer note (optional)</label><textarea id="ivs-f" data-ivs="footer_note" maxlength="500" rows="2">'+esc(fv("s_footer_note",s.footer_note||""))+'</textarea></div></div>'+
@@ -162,11 +167,12 @@ function draw(){var el=document.getElementById("invc");if(!el)return;inject();
  var L=IV.list||[];
  h+=L.length?'<div class="tw sp"><table class="ds-dt"><thead><tr><th>Invoice</th><th>Booking</th><th>Customer</th><th>Status</th><th class="r">Total</th><th class="r">Paid</th><th class="r">Balance</th><th>Issued</th><th>Customer view</th><th><span class="sr">Actions</span></th></tr></thead><tbody>'+L.map(function(x){
    return'<tr'+(IV.cur&&IV.cur.invoice&&IV.cur.invoice.id===x.id?' class="s-review"':'')+'><td data-label="Invoice"><b class="ds-ref">'+esc(x.number||"Draft")+'</b></td><td data-label="Booking">'+esc(x.booking_reference)+'</td><td data-label="Customer">'+esc(x.customer_name)+(x.vehicle?'<small>'+esc(x.vehicle)+(x.vehicle_reg?" ("+esc(x.vehicle_reg)+")":"")+'</small>':"")+'</td><td data-label="Status">'+pill(x.status)+(x.pay_status&&x.status==="issued"?' '+ppill(x.pay_status):"")+'</td><td class="r" data-label="Total">'+money(x.total)+'</td><td class="r" data-label="Paid">'+money(x.paid_total)+'</td><td class="r" data-label="Balance">'+(x.status==="voided"||x.status==="draft"?"—":'<b>'+money(x.balance)+'</b>')+'</td><td data-label="Issued">'+(x.issued_at?esc(X.ft(x.issued_at)):"—")+'</td><td data-label="Customer view">'+(x.published_at?"On Track Booking":(x.status==="issued"||x.status==="paid"?"Not sent":"—"))+'</td><td class="ds-act"><button class="alt sm" data-invc="open" data-id="'+esc(x.id)+'">Open</button></td></tr>'}).join("")+'</tbody></table></div>':'<div class="empty sp">No invoices match. Create a draft from a completed booking’s Invoices tab.</div>';
+ if(L.length&&IV.total>25)h+=X.pgBar("invoices",IV.total,"invoices");
  h+='</div>';if(IV.cur)h+='<div class="ds-scrim" data-scrim="1"></div><aside class="card ds-drawer" role="dialog" aria-modal="false" aria-label="Invoice detail">'+detail("central")+'</aside>';
  h+=ready()+settingsHtml();el.innerHTML=h}
 document.addEventListener("click",function(e){var t=e.target;if(t&&t.getAttribute&&t.getAttribute("data-scrim")==="1"){var b=document.querySelector('.ds-drawer [data-invc="close"]');if(b)b.click()}});
 document.addEventListener("keydown",function(e){if(e.key==='Escape'&&IV.cur&&document.getElementById('invc')){var b=document.querySelector('.ds-drawer [data-invc="close"]');if(b)b.click()}});
-function mount(){var el=document.getElementById("invc");if(!el)return;IV.loaded=false;draw();var n=0,w=setInterval(function(){n++;if(ST.me!==undefined||n>60){clearInterval(w);
+function mount(){var el=document.getElementById("invc");if(!el)return;if(/^#invoices\/settings/.test(location.hash||""))IV.setOpen=true;IV.loaded=false;draw();var n=0,w=setInterval(function(){n++;if(ST.me!==undefined||n>60){clearInterval(w);
   if(!X.hasSession()||!X.isMgr()){draw();return}loadList().then(draw).catch(function(){IV.lerr="Could not load invoices.";IV.loaded=true;draw()})}},200)}
 window.V=window.V||{};window.V.invoices=function(){setTimeout(mount,0);return'<div id="invc"></div>'};
 /* The portal routes once while its first script runs, before this module has registered its view.
@@ -199,8 +205,8 @@ document.addEventListener("click",function(e){var t=e.target.closest&&e.target.c
   case"pdf":D.download(docFrom(r));break;
   case"print":D.print(docFrom(r));break;
   case"gobook":ST.open=id;ST.dtab="invoices";IV.cur=null;location.hash="#bookings";break;
-  case"flt":IV.status=t.getAttribute("data-f");IV.cur=null;loadList().then(draw);break;
-  case"search":loadList().then(draw);break;
+  case"flt":IV.status=t.getAttribute("data-f");IV.cur=null;X.pgReset("invoices");loadPage().then(draw);break;
+  case"search":X.pgReset("invoices");loadPage().then(draw);break;
   case"setopen":IV.setOpen=!IV.setOpen;IV.setErr="";IV.setOk="";draw();break;
   case"setsave":saveSettings();break}});
 function saveDraft(){var E=IV.ed;if(IV.busy)return;
@@ -216,8 +222,8 @@ document.addEventListener("input",function(e){var t=e.target;if(!t||!t.getAttrib
  if((k=t.getAttribute("data-ivf"))){IV.f[k]=t.value;return}
  if((k=t.getAttribute("data-ivs"))){IV.f["s_"+k]=t.value;return}
  if((k=t.getAttribute("data-ivq"))&&(k==="q")){IV.q=t.value}});
-document.addEventListener("change",function(e){var t=e.target,k=t&&t.getAttribute&&t.getAttribute("data-ivq");if(!k)return;IV[k]=t.value;loadList().then(draw)});
-document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target&&e.target.getAttribute&&e.target.getAttribute("data-ivq")==="q"){e.preventDefault();IV.q=e.target.value;loadList().then(draw)}});
+document.addEventListener("change",function(e){var t=e.target,k=t&&t.getAttribute&&t.getAttribute("data-ivq");if(!k)return;IV[k]=t.value;X.pgReset("invoices");loadPage().then(draw)});
+document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target&&e.target.getAttribute&&e.target.getAttribute("data-ivq")==="q"){e.preventDefault();IV.q=e.target.value;X.pgReset("invoices");loadPage().then(draw)}});
 function mark(notesOnly){var E=IV.ed;if(!E)return;E.dirty=true;IV.arm="";var c=calc(E.lines),b=document.getElementById("ivc-tot");
  if(b&&!notesOnly){b.outerHTML=totBox(c);E.lines.forEach(function(l,i){var a=document.getElementById("ivc-a"+i),v=lineAmt(l,c.base);if(a)a.innerHTML=v==null?'<span class="pill ivc-issued">No price</span>':esc(money(v))})}
  var d=document.getElementById("ivc-dirty");if(d)d.hidden=false;var is=document.querySelector('[data-invc="issue"]');if(is){is.disabled=true;is.classList.remove("bk-danger");is.textContent="Issue invoice"}}

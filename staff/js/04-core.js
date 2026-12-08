@@ -8,7 +8,7 @@ var ST=X.ST;
 var LBL={unassigned:"Unassigned",ready:"Ready to start",working:"In progress",paused:"Paused",changes:"Changes requested",review:"Awaiting review",closed:"Closed",cancelled:"Cancelled"};
 var EL={started:"Job started",resumed:"Resumed",paused:"Paused",work_logged:"Work performed logged",note_added:"Note added",part_added:"Part added",part_removed:"Part removed",labour_added:"Labour added",labour_removed:"Labour removed",submitted:"Submitted for completion",changes_requested:"Changes requested",approved:"Approved and closed",closed_direct:"Closed without a work log",reassigned:"Assignment changed",cancelled:"Cancelled"};
 Object.assign(X.EVT,{job_submitted:"Work submitted for review",job_changes_requested:"Changes requested on the job",job_closed_direct:"Closed without a work log"});
-var JB={tab:null,jmap:{},parts:null,detail:{},open:null,busy:false,loaded:false,err:"",f:{},submitOpen:false,armed:null,skew:0,loading:false};
+var JB={pg:0,tab:null,jmap:{},parts:null,detail:{},open:null,busy:false,loaded:false,err:"",f:{},submitOpen:false,armed:null,skew:0,loading:false};
 function q(s){return document.querySelector(s)}
 function fv(id){return esc(JB.f[id]||"")}
 function money(n){return"$"+Number(n).toFixed(2)}
@@ -32,7 +32,7 @@ function pick(){var T=tabs(),c={};T.forEach(function(t){c[t[0]]=visible().filter
 
 /* ---------- data ---------- */
 function load(){
- var p=[X.loadList(),X.api("jobs?select=id,booking_id,status,work_summary,review_note,started_at,submitted_at,closed_at,updated_at&order=updated_at.desc&limit=500").then(function(r){JB.jmap={};(r||[]).forEach(function(j){JB.jmap[j.booking_id]=j})})];
+ var p=[X.loadList(),X.apiAll("jobs?select=id,booking_id,status,work_summary,review_note,started_at,submitted_at,closed_at,updated_at&order=updated_at.desc,id.desc").then(function(r){JB.jmap={};(r||[]).forEach(function(j){JB.jmap[j.booking_id]=j})})];
  if(X.isMgr())p.push(X.loadStaff());
  if(!JB.parts)p.push(X.api("parts?select=id,name,price,track_stock,stock_qty,low_stock_level,category&active=eq.true&order=sort.asc,name.asc").then(function(r){JB.parts=r||[]}).catch(function(e){if(e&&e.message==="auth")throw e;JB.parts=[]}));
  return Promise.all(p).then(function(){JB.loaded=true})}
@@ -57,17 +57,20 @@ function jrow(b){var s=stateOf(b),mgr=X.isMgr(),inDispatch=mgr&&JB.tab==="dispat
   '<td data-label="Appointment">'+esc(X.ft(b.scheduled_at||b.preferred_at))+'</td>'+(mgr?'<td data-label="Mechanic">'+(inDispatch?assignBox(b):esc(b.assigned_to?X.nameOf(b.assigned_to):"Not assigned"))+'</td>':'')+
   '<td class="ds-act"><a class="btn sm" href="#jobs/'+esc(b.id)+'">Open job</a></td></tr>'}
 function jmatch(b,t){if(!t)return true;var h=[b.reference,b.vehicle,b.vehicle_reg,b.character_name,X.SVC[b.service_type],b.assigned_to?X.nameOf(b.assigned_to):""].join(" ").toLowerCase();return t.toLowerCase().split(/\s+/).every(function(w){return h.indexOf(w)>=0})}
+X.pgState("jobs",function(){render()});
+function pager(n){return X.pgBar("jobs",n,"job"+(n===1?"":"s"))}
 function listView(){
  var c=pick(),T=tabs(),mgr=X.isMgr(),cur=T.filter(function(t){return t[0]===JB.tab})[0],qq=(JB.f["jb-f-q"]||"").trim(),sort=JB.f["jb-f-sort"]||"appt";
  var base=visible().filter(function(b){return cur[2].indexOf(stateOf(b))>=0}),rows=base.filter(function(b){return jmatch(b,qq)});
  var tm=function(b){return new Date(b.scheduled_at||b.preferred_at)};
  rows.sort(function(a,b){return sort==="ref"?String(a.reference).localeCompare(String(b.reference)):sort==="upd"?new Date(b.updated_at)-new Date(a.updated_at):sort==="appt_desc"?tm(b)-tm(a):tm(a)-tm(b)});
  var empty={dispatch:"No approved bookings are waiting. Approve a booking on the Bookings page and it appears here for assignment.",todo:"Nothing is waiting for you. A manager assigns approved bookings to you.",active:"No jobs in progress.",review:mgr?"Nothing is waiting for review.":"Nothing submitted at the moment.",done:"No closed jobs yet."};
- var tbl=rows.length?'<div class="tw"><table class="ds-dt"><thead><tr><th>Job</th><th>Status</th><th>Service</th><th>Vehicle</th><th>Customer</th><th>Appointment</th>'+(mgr?'<th>Mechanic</th>':'')+'<th><span class="sr">Actions</span></th></tr></thead><tbody>'+rows.slice(0,80).map(jrow).join("")+'</tbody></table></div>':'<div class="empty">'+(base.length?"No jobs match your search.":empty[JB.tab])+'</div>';
+ var pgRows=X.pgSlice("jobs",rows);
+ var tbl=rows.length?'<div class="tw"><table class="ds-dt"><thead><tr><th>Job</th><th>Status</th><th>Service</th><th>Vehicle</th><th>Customer</th><th>Appointment</th>'+(mgr?'<th>Mechanic</th>':'')+'<th><span class="sr">Actions</span></th></tr></thead><tbody>'+pgRows.map(jrow).join("")+'</tbody></table></div>'+pager(rows.length):'<div class="empty">'+(base.length?"No jobs match your search.":empty[JB.tab])+'</div>';
  return'<div class="card">'+sec("\u2699","Jobs",mgr?"Dispatch approved bookings, review submitted work and close jobs":"Your assigned work, from start to submission")+
   '<div class="jb-tiles" role="tablist">'+T.map(function(t){return'<button type="button" class="jb-tile'+(JB.tab===t[0]?' on':'')+'" role="tab" aria-selected="'+(JB.tab===t[0])+'" data-jb="tab" data-t="'+t[0]+'"><b>'+c[t[0]]+'</b><span>'+t[1]+'</span></button>'}).join("")+'</div>'+
   '<div class="ds-toolbar"><div class="ds-grow"><label class="sr" for="jb-f-q">Search jobs</label><input id="jb-f-q" type="search" placeholder="Search reference, customer, vehicle, plate, mechanic\u2026" value="'+fv("jb-f-q")+'"></div><div><label class="sr" for="jb-f-sort">Sort by</label><select id="jb-f-sort"><option value="appt"'+(sort==="appt"?" selected":"")+'>Appointment: soonest first</option><option value="appt_desc"'+(sort==="appt_desc"?" selected":"")+'>Appointment: latest first</option><option value="upd"'+(sort==="upd"?" selected":"")+'>Recently updated</option><option value="ref"'+(sort==="ref"?" selected":"")+'>Reference</option></select></div></div>'+
-  '<p class="ds-count" role="status">Showing '+Math.min(rows.length,80)+' of '+base.length+' in "'+esc(cur[1])+'"</p>'+
+  '<p class="ds-count" role="status">'+base.length+' in "'+esc(cur[1])+'"</p>'+
   (JB.err?'<div class="jb-err" role="alert">'+esc(JB.err)+'</div>':'')+tbl+'</div>'}
 
 /* ---------- job workspace ---------- */
@@ -123,6 +126,7 @@ function detailView(){
   ["Appointment",b.scheduled_at?X.ft(b.scheduled_at):X.ft(b.preferred_at)],["Mechanic",b.assigned_to?X.nameOf(b.assigned_to):"Not assigned"]].filter(function(x){return x[1]}).map(function(x){return'<div><dt>'+esc(x[0])+'</dt><dd>'+esc(x[1])+'</dd></div>'}).join("")+'<div class="wide"><dt>Work requested</dt><dd style="white-space:pre-wrap">'+esc(b.description)+'</dd></div>';
  return back+'<div class="card"><div class="jb-head"><h2>'+esc(b.reference)+'</h2><span class="jb-st '+s+'">'+LBL[s]+'</span></div>'+stageBar(s,mgr)+'<dl class="jb-dl">'+dl+'</dl>'+
   (JB.err?'<div class="jb-err" role="alert">'+esc(JB.err)+'</div>':'')+bar(b,s,D)+'</div>'+
+  (window.AGCRM2?window.AGCRM2.jobHtml(b):'')+(window.AGFIN3?window.AGFIN3.jobHtml(b):'')+
   (mgr&&s!=="closed"&&s!=="cancelled"?'<div class="card sp"><h3 class="hd bk-h3" style="margin-top:0">Assigned mechanic</h3>'+assignBox(b)+'</div>':'')+
   (JB.submitOpen&&(s==="working"||s==="paused"||s==="changes")?submitForm(b):'')+
   (mgr&&s==="review"?reviewPanel(D):'')+
@@ -159,7 +163,7 @@ window.V.jobs=function(){setTimeout(kick,0);return'<div id="jb"></div>'};
 document.addEventListener("click",function(e){
  var b=e.target.closest&&e.target.closest("[data-jb]");if(!b||b.disabled)return;
  var a=b.dataset.jb,id=JB.open;
- if(a==="tab"){JB.tab=b.dataset.t;render()}
+  if(a==="tab"){JB.tab=b.dataset.t;X.pgReset("jobs");render()}
  else if(a==="assign"){var tid=b.dataset.id,v=(document.getElementById("jb-as-"+tid)||{}).value||null;
   if(JB.busy)return;JB.busy=true;JB.err="";render();
   X.rpc("staff_booking_action",{p_id:tid,p_action:"assign",p:{mechanic_id:v}}).then(function(r){if(r&&r.ok===false)throw new Error(r.message||"Could not assign.");X.say(v?"Mechanic assigned":"Mechanic removed");return reload()}).catch(fail).then(function(){JB.busy=false;render()})}
@@ -182,7 +186,7 @@ document.addEventListener("click",function(e){
  else if(a==="arm-cd"){if(!(JB.f["jb-f-cd"]||"").trim()){JB.err="Give a reason first.";render();return}JB.armed="cd";render()}
  else if(a==="close-direct"){JB.armed=null;act(id,"close_direct",{message:JB.f["jb-f-cd"]||""},"Job closed",function(){JB.f["jb-f-cd"]=""})}
 });
-function store(e){var t=e.target;if(t&&/^jb-f-/.test(t.id||"")){JB.f[t.id]=t.value;if(t.id==="jb-f-cd"&&JB.armed){JB.armed=null}if(!JB.open&&((t.id==="jb-f-q"&&e.type==="input")||(t.id==="jb-f-sort"&&e.type==="change")))render()}}
+function store(e){var t=e.target;if(t&&(t.id==="jb-f-q"||t.id==="jb-f-sort"))X.pgReset("jobs");if(t&&/^jb-f-/.test(t.id||"")){JB.f[t.id]=t.value;if(t.id==="jb-f-cd"&&JB.armed){JB.armed=null}if(!JB.open&&((t.id==="jb-f-q"&&e.type==="input")||(t.id==="jb-f-sort"&&e.type==="change")))render()}}
 document.addEventListener("input",store);document.addEventListener("change",store);
 setInterval(tick,1000);
 setInterval(function(){navLink();if(!/^#jobs/.test(location.hash)||!X.hasSession()||!ST.me||JB.busy||document.hidden||!q("#jb"))return;

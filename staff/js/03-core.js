@@ -1,5 +1,5 @@
 /* ===== Atomic Garage: Handbook UI (Employee Handbook + Mechanical Training Library) =====
-   Content lives in handbook-data.js (window.AG_HB). This file only renders it.
+   Content lives in js/handbook-data.js (window.AG_HB). This file only renders it.
    Progress (ticked checklist items, reviewed flags) is stored per device in localStorage. */
 (function(){
 "use strict";
@@ -143,7 +143,7 @@ function refresh(s){
 
 /* ---------- entry point used by the portal router ---------- */
 function view(){
- if(!D||!D.services)return'<div class="card"><p class="note">The handbook content could not be loaded. Make sure handbook-data.js is uploaded next to this page.</p></div>';
+ if(!D||!D.services)return'<div class="card"><p class="note">The handbook content could not be loaded. Make sure staff/js/handbook-data.js is uploaded next to this page.</p></div>';
  var p=(location.hash||"").slice(1).split("/");
  if(p[1]!=="library")return empView();
  return BYID[p[2]]?svcPage(BYID[p[2]]):libHome()}

@@ -24,7 +24,7 @@ function raw(path,o){o=o||{};var h={apikey:CFG.key||CFG.SUPABASE_KEY,"Content-Ty
   if(o.token)h.Authorization="Bearer "+o.token;if(o.prefer)h.Prefer=o.prefer;
   var base=(CFG.url||CFG.SUPABASE_URL).replace(/\/$/,"");
   return fetch(base+path,{method:o.method||"GET",headers:h,body:o.body?JSON.stringify(o.body):undefined,cache:"no-store",credentials:"omit"})
-   .then(function(r){return r.text().then(function(t){var j=null;try{j=t?JSON.parse(t):null}catch(e){}return{ok:r.ok,status:r.status,json:j}})});}
+   .then(function(r){return r.text().then(function(t){var j=null;try{j=t?JSON.parse(t):null}catch(e){}return{ok:r.ok,status:r.status,json:j,range:r.headers.get("content-range")}})});}
 function authCall(grant,body){return raw("/auth/v1/token?grant_type="+grant,{method:"POST",body:body}).then(function(r){
   if(!r.ok||!r.json||!r.json.access_token)throw new Error((r.json&&(r.json.msg||r.json.error_description||r.json.message))||"Sign-in failed");
   saveSess({access_token:r.json.access_token,refresh_token:r.json.refresh_token,expires_at:Math.floor(Date.now()/1000)+(r.json.expires_in||3600)});});}
@@ -33,6 +33,26 @@ function ensureToken(){if(!sess)return Promise.reject(new Error("auth"));
   if(sess.expires_at-Date.now()/1000>60)return Promise.resolve(sess.access_token);
   if(!refreshing)refreshing=authCall("refresh_token",{refresh_token:sess.refresh_token}).then(function(){refreshing=null;return sess.access_token},function(){refreshing=null;saveSess(null);throw new Error("auth")});
   return refreshing;}
+/* Pages through a table in 500-row requests (stable order, id tiebreak) until the last short page, so lists are never silently capped. */
+function apiAll(path,size){size=size||500;var out=[],sep=path.indexOf("?")>=0?"&":"?";function page(n){return api(path+sep+"limit="+size+"&offset="+n).then(function(r){r=r||[];out=out.concat(r);if(r.length>=size&&n<size*60)return page(n+size);return out})}return page(0)}
+/* Phase 9E: server-side page of a table (exact count from the Content-Range header). */
+function apiPage(path,limit,offset){var sep=path.indexOf("?")>=0?"&":"?";
+  return ensureToken().then(function(t){return raw("/rest/v1/"+path+sep+"limit="+limit+"&offset="+offset,{token:t,prefer:"count=exact"})}).then(function(r){
+    if(r.status===401){saveSess(null);throw new Error("auth")}
+    if(!r.ok)throw new Error((r.json&&r.json.message)||("Request failed ("+r.status+")"));
+    var m=/\/(\d+)$/.exec(r.range||"");var rows=r.json||[];return{rows:rows,total:m?+m[1]:(offset+rows.length)}})}
+/* Phase 9E: one pagination component for every directory (page sizes 25 / 50 / 100, remembered per browser). */
+var PG={},PG_SIZES=[25,50,100];
+function pgSize(){try{var v=+localStorage.getItem("ag_pgsize");if(PG_SIZES.indexOf(v)>=0)return v}catch(e){}return 25}
+function pgState(tag,cb){var S=PG[tag]&&PG[tag].S||{pg:0,ps:pgSize(),total:0};PG[tag]={S:S,cb:cb};return S}
+function pgReset(tag){if(PG[tag])PG[tag].S.pg=0}
+function pgSlice(tag,rows){var S=PG[tag].S,np=Math.max(1,Math.ceil(rows.length/S.ps));if(S.pg>=np)S.pg=np-1;S.total=rows.length;return rows.slice(S.pg*S.ps,S.pg*S.ps+S.ps)}
+function pgBar(tag,n,noun){var S=PG[tag].S;S.total=n;var np=Math.max(1,Math.ceil(n/S.ps));if(S.pg>=np)S.pg=np-1;noun=noun||"records";
+  if(n<=25)return'<p class="ds-count" aria-live="polite">'+n+' '+noun+'</p>';
+  var a=S.pg*S.ps+1,b=Math.min(n,S.pg*S.ps+S.ps);
+  return'<div class="ds-pager" role="navigation" aria-label="Pages of '+noun+'"><span class="ds-count" aria-live="polite">Showing '+a+'\u2013'+b+' of '+n+'</span><span class="ds-pgc"><label class="sr" for="pgs-'+tag+'">Rows per page</label><select id="pgs-'+tag+'" data-pgs="'+tag+'" class="ds-pgs">'+PG_SIZES.map(function(z){return'<option value="'+z+'"'+(z===S.ps?" selected":"")+'>'+z+' per page</option>'}).join("")+'</select> <button type="button" class="alt sm" data-pgn="'+tag+'" data-d="-1"'+(S.pg<=0?" disabled":"")+'>Previous</button> <span class="ds-pg">Page '+(S.pg+1)+' of '+np+'</span> <button type="button" class="alt sm" data-pgn="'+tag+'" data-d="1"'+(S.pg>=np-1?" disabled":"")+'>Next</button></span></div>'}
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-pgn]");if(!b)return;var o=PG[b.getAttribute("data-pgn")];if(!o)return;o.S.pg=Math.max(0,o.S.pg+(+b.getAttribute("data-d")||0));o.cb(o.S)});
+document.addEventListener("change",function(e){var t=e.target;if(!t||!t.getAttribute||!t.getAttribute("data-pgs"))return;var o=PG[t.getAttribute("data-pgs")];if(!o)return;o.S.ps=+t.value||25;o.S.pg=0;try{localStorage.setItem("ag_pgsize",String(o.S.ps))}catch(er){}o.cb(o.S)});
 function api(path,o){o=o||{};return ensureToken().then(function(t){o.token=t;return raw("/rest/v1/"+path,o)}).then(function(r){
   if(r.status===401){saveSess(null);throw new Error("auth")}
   if(!r.ok)throw new Error((r.json&&r.json.message)||("Request failed ("+r.status+")"));return r.json});}
@@ -62,7 +82,7 @@ function loadSched(){return Promise.all([api("booking_config?select=*&id=eq.1"),
 function schedHtml(){var s=ST.sched;if(!s)return"";
   var h='<div class="card sp">'+sec("\u25A6","Booking calendar","Opening hours, slot length and days off");
   if(s.missing)return h+'<p class="note">The calendar is not set up yet. Run supabase/002_calendar.sql in the Supabase SQL Editor, then reload.</p></div>';
-  var c=s.c||{},hm={};s.h.forEach(function(x){hm[x.weekday]=x});
+  h+=(window.AGHELP?window.AGHELP.html("capacity"):"");var c=s.c||{},hm={};s.h.forEach(function(x){hm[x.weekday]=x});
   h+='<div class="g g2"><div><label for="bk-sl">Slot length</label><select id="bk-sl">'+[15,20,30,45,60,90,120,180,240].map(function(n){return'<option value="'+n+'"'+(n===c.slot_minutes?" selected":"")+'>'+n+' minutes</option>'}).join("")+'</select>'+
     '<label for="bk-cap">Jobs per slot</label><input id="bk-cap" type="number" min="1" max="20" value="'+esc(c.capacity||1)+'"></div>'+
     '<div><label for="bk-tz">Time zone</label><input id="bk-tz" maxlength="60" value="'+esc(c.timezone||"UTC")+'"><label for="bk-mn">Minimum notice (hours)</label><input id="bk-mn" type="number" min="0" max="168" value="'+esc(c.min_notice_hours==null?2:c.min_notice_hours)+'">'+
@@ -78,8 +98,8 @@ function schedDone(r,msg){if(r&&r.ok){say(msg);return loadSched()}ST.err=(r&&r.m
 
 
 /* ---------- parts (managers) ---------- */
-function loadParts(){return Promise.all([api("parts?select=*&order=sort.asc,created_at.asc"),api("part_orders?select=*&order=created_at.desc&limit=50")])
-  .then(function(r){ST.parts=r[0]||[];ST.porders=r[1]||[];ST.partsMissing=false}).catch(function(e){if(e&&e.message==="auth")throw e;ST.partsMissing=true})}
+function loadParts(){return api("parts?select=*&order=sort.asc,created_at.asc")
+  .then(function(r){ST.parts=r||[];ST.partsMissing=false;return window.AGINV&&window.AGINV.loadOrders?window.AGINV.loadOrders():0}).catch(function(e){if(e&&e.message==="auth")throw e;ST.partsMissing=true})}
 function partRow(p){var i=p.id||"new";
   return'<div class="card sp"><h3 class="hd bk-h3">'+(p.id?esc(p.name):"Add a part")+'</h3>'+
   (p.image_url?'<img src="'+esc(p.image_url)+'" alt="" style="max-width:160px;max-height:110px;border-radius:8px;object-fit:cover">':"")+
@@ -111,7 +131,7 @@ function priceInputs(){var pr=(ST.settings||{}).service_prices||{};
 function collectPrices(){var o={};["repairs","tuning","custom_builds","towing"].forEach(function(k){var v=val("bk-pr-"+k);if(v)o[k]=v});return o}
 
 /* ---------- data ---------- */
-function loadList(){return api("bookings?select="+COLS+"&order=created_at.desc&limit=500").then(function(r){ST.list=r||[]})}
+function loadList(){return apiAll("bookings?select="+COLS+"&order=created_at.desc,id.desc").then(function(r){ST.list=r||[]})}
 function loadStaff(){return api("staff_profiles?select=user_id,display_name,role,active&order=display_name").then(function(r){ST.staff=r||[]})}
 function loadEvents(id){return api("booking_events?select=id,action,actor_type,actor_name,message,internal,at&booking_id=eq."+encodeURIComponent(id)+"&order=at.asc,id.asc").then(function(r){ST.events[id]=r||[]})}
 function loadInvites(){return api("staff_invites?select=id,role,label,created_at,expires_at,used_at&order=created_at.desc&limit=50").then(function(r){ST.invites=r||[]})}
@@ -147,9 +167,7 @@ function chips(){var f=filters(),cur=curFilter()[0];
   return'<div class="bk-chips" role="group" aria-label="Filter bookings">'+f.map(function(x){var n=x[2]?ST.list.filter(function(b){return x[2].indexOf(b.status)>=0}).length:ST.list.length;
     return'<button type="button" class="sm '+(x[0]===cur?"":"alt")+'" data-bk="filter" data-f="'+x[0]+'" aria-pressed="'+(x[0]===cur)+'">'+esc(x[1])+' <b>'+n+'</b></button>'}).join("")+'</div>'}
 function appHtml(){var mgr=isMgr();
-  var h='<div class="card bk-bar"><div class="bk-top"><div><b>'+esc(ST.me.display_name)+'</b> <span class="pill a">'+roleName(ST.me.role)+'</span></div><div class="bk-btns"><button class="alt sm" data-bk="reload">Refresh</button><button class="alt sm" data-bk="signout">Sign out</button></div></div>';
-  if(mgr&&ST.ctx==="manager")h+=window.AGMGTABS?window.AGMGTABS():"";
-  h+='</div>';
+  var tabs=(mgr&&ST.ctx==="manager"&&window.AGMGTABS)?window.AGMGTABS():"";var h=tabs?'<div class="card bk-bar">'+tabs+'</div>':"";
   if(ST.err)h+='<div class="bk-note bad" role="alert">'+esc(ST.err)+'</div>';
   return h+(mgr&&ST.tab==="apps"?appsHtml():mgr&&ST.tab==="parts"?partsHtml():mgr&&ST.tab==="team"?teamHtml():listHtml())}
 function nextAction(b){var m=isMgr(),s=b.status;
@@ -163,13 +181,14 @@ function bkMatch(b,toks){var h=[b.reference,b.character_name,b.vehicle,b.vehicle
 function visibleRows(){var f=curFilter(),rows=f[2]?ST.list.filter(function(b){return f[2].indexOf(b.status)>=0}):ST.list,toks=String(ST.q||"").toLowerCase().split(/\s+/).filter(Boolean);return toks.length?rows.filter(function(b){return bkMatch(b,toks)}):rows}
 function emptyMsg(){if(String(ST.q||"").trim()&&ST.list.length)return"No bookings match your search. Try a reference, a name, a registration or a service.";
   return ST.list.length?"Nothing in this view.":(isMgr()?"No bookings yet. Requests from the public website appear here as Pending.":ST.me&&ST.me.role==="hr"?"Bookings are handled by managers and mechanics. Use the Recruitment section for applications and interviews.":"No bookings are assigned to you yet. A manager will assign work to you.")}
-function rowsHtml(){var r=visibleRows();return r.length?'<p class="bk-count">'+r.length+' booking'+(r.length===1?"":"s")+'</p>'+r.map(cardHtml).join(""):'<div class="empty">'+emptyMsg()+'</div>'}
+pgState("bookings",function(){var r=document.getElementById("bk2-rows");if(r){r.innerHTML=rowsHtml();var t=document.getElementById("bk-q");if(r.scrollIntoView&&!(t&&document.activeElement===t))r.scrollIntoView({block:"start"})}});
+function rowsHtml(){var r=visibleRows();return r.length?pgBar("bookings",r.length,"bookings")+pgSlice("bookings",r).map(cardHtml).join("")+(r.length>25?pgBar("bookings",r.length,"bookings").replace(/ id="pgs-bookings"/,' id="pgs-bookings-b"').replace(/for="pgs-bookings"/,'for="pgs-bookings-b"'):""):'<div class="empty">'+emptyMsg()+'</div>'}
 function bkStats(){var L=ST.list||[],now=Date.now(),eod=new Date();eod.setUTCHours(24,0,0,0);var e=eod.getTime(),m=isMgr();
  var dec=L.filter(function(b){return b.status==="pending"||b.status==="alternative_accepted"}).length,wait=L.filter(function(b){return b.status==="alternative_proposed"||(b.status==="approved"&&b.reschedule_proposed_at)}).length,un=L.filter(function(b){return b.status==="approved"&&!b.assigned_to}).length,
   td=L.filter(function(b){var t=Date.parse(b.scheduled_at);return(b.status==="approved"||b.status==="in_progress")&&t<e&&t>=e-864e5}).length,wk=L.filter(function(b){var t=Date.parse(b.scheduled_at);return b.status==="approved"&&t>=e&&t<e+6*864e5}).length;
  var t=function(l,n,sub,hot){return'<div class="ds-stat'+(hot&&n?" hot":"")+'"><b>'+n+'</b><span>'+l+'</span>'+(sub?'<small>'+sub+'</small>':"")+'</div>'};
  return'<div class="ds-stats" aria-label="Booking summary">'+(m?t("Need a decision",dec,"pending or time accepted",1)+t("Unassigned",un,"approved, no mechanic",1):"")+t("Awaiting customer",wait,"proposal sent")+t("Appointments today",td,"")+t("Next 6 days",wk,"approved")+'</div>'}
-function listHtml(){var head=sec("\u2709","Bookings",isMgr()?"Review requests, propose times, assign mechanics":"Jobs assigned to you");
+function listHtml(){var head=sec("\u2709","Bookings",isMgr()?"Review requests, propose times, assign mechanics":"Jobs assigned to you")+'<div class="bk-btns bk-refresh"><button type="button" class="alt sm" data-bk="reload">Refresh</button></div>'+(isMgr()?'<div class="bk-help">'+(window.AGHELP?window.AGHELP.html("flow"):"")+'</div>':"");
   var sel=ST.open?ST.list.filter(function(b){return b.id===ST.open})[0]:null;
   return'<div class="card">'+head+bkStats()+'<div class="bk-find"><label for="bk-q" class="bk-sr">Search bookings</label><input id="bk-q" type="search" autocomplete="off" placeholder="Search reference, customer, vehicle, registration, service\u2026" value="'+esc(ST.q||"")+'"></div>'+chips()+
    '<div class="bk2'+(sel?" has-open":"")+'"><div class="bk2-list" id="bk2-rows">'+rowsHtml()+'</div><aside class="bk2-pane" id="bk2-pane" aria-label="Booking details">'+
@@ -188,7 +207,7 @@ function detailHtml(b){var ev=ST.events[b.id],na=nextAction(b),appr=b.scheduled_
   var tl='<section class="bk-sec"><h3 class="hd bk-h3">Activity history</h3>'+(ev?'<ol class="bk-tl">'+ev.map(function(e){return'<li class="'+(e.internal?"int":"")+'"><b>'+esc(EVT[e.action]||e.action)+'</b>'+(e.internal?' <span class="pill">Staff only</span>':"")+'<small>'+esc(ftz(e.at))+(e.actor_name?" \u00b7 "+esc(e.actor_name):"")+'</small>'+(e.message?'<span>'+esc(e.message)+'</span>':"")+'</li>'}).join("")+'</ol>':'<div class="sk" style="height:80px"></div>')+'</section>';
   var ivt=window.AGINVC?window.AGINVC.tabsHtml(b):"";
   if(ivt&&ST.dtab==="invoices")return'<div class="bk-detail bk-d2">'+head+ivt+window.AGINVC.bookingHtml(b)+'</div>';
-  return'<div class="bk-detail bk-d2">'+head+ivt+cust+req+actionsHtml(b)+noteHtml(b)+tl+cancelHtml(b)+'</div>'}
+  return'<div class="bk-detail bk-d2">'+head+ivt+cust+(window.AGCRM2?window.AGCRM2.bkHtml(b):"")+(window.AGFIN3?window.AGFIN3.jobHtml(b):"")+req+actionsHtml(b)+noteHtml(b)+tl+cancelHtml(b)+'</div>'}
 function arm(key,label,extra){var on=ST.armed===key;return'<button type="button" class="alt sm'+(on?" bk-danger":"")+'" data-bk="'+(on?"act":"arm")+'" data-act="'+key.split(":")[0]+'"'+(extra||"")+' data-key="'+esc(key)+'">'+(on?"Click again to confirm":label)+'</button>'}
 function actionsHtml(b){var mgr=isMgr(),s=b.status,closed=CLOSED.indexOf(s)>=0,h="";
   if(closed)return'<section class="bk-sec"><p class="note">This booking is closed.</p></section>';
@@ -273,7 +292,7 @@ document.addEventListener("click",function(e){var b=e.target.closest&&e.target.c
   else if(a==="part-del"){if(!confirm("Remove this part from the website?"))return;rpc("staff_delete_part",{p_id:b.dataset.id}).then(function(r){return partsDone(r,"Part removed")}).catch(authErr).then(render)}
   else if(a==="order-set"){rpc("staff_set_part_order",{p_id:b.dataset.id,p_status:val("bk-os-"+b.dataset.id)}).then(function(r){return partsDone(r,"Order updated")}).catch(authErr).then(render)}
   else if(a==="tab"){ST.tab=b.dataset.t;ST.err="";ST.newCode=null;render();if(ST.tab==="apps")loadApps().then(render).catch(function(er){authErr(er);render()});if(ST.tab==="parts")loadParts().then(render).catch(function(er){authErr(er);render()});if(ST.tab==="team")Promise.all([loadStaff(),loadInvites(),loadSettings(),loadSched()]).then(render).catch(function(er){authErr(er);render()})}
-  else if(a==="filter"){ST.filter=b.dataset.f;ST.open=null;ST.armed=null;render()}
+  else if(a==="filter"){pgReset("bookings");ST.filter=b.dataset.f;ST.open=null;ST.armed=null;render()}
   else if(a==="toggle"){var id=b.dataset.id;ST.armed=null;if(ST.open===id){ST.open=null;render()}else{ST.open=id;render();loadEvents(id).then(render).catch(function(er){authErr(er);render()})}}
   else if(a==="arm"){ST.armed=b.dataset.key;render();var k=ST.armed;setTimeout(function(){if(ST.armed===k){ST.armed=null;render()}},5000)}
   else if(a==="act"){var act=b.dataset.act,bid=ST.open,x={};if(!bid)return;
@@ -329,7 +348,7 @@ function hbLegacy(){var d=document.getElementById("hb-legacy");if(d)d.hidden=!(i
 V.handbook=function(){setTimeout(function(){gdRender();hbLegacy();if(!ST.guide&&sess&&ST.me&&ST.me.active)gdLoad().then(function(){gdRender();hbLegacy()}).catch(function(er){authErr(er);gdRender();hbLegacy()})},0);return window.AGHB?window.AGHB.view():(hb0?hb0():"")+'<div id="gd" class="sp"></div>'};
 /* ---------- applications (managers) ---------- */
 var RL={mechanic_apprentice:"Mechanic Apprentice",mechanic:"Mechanic",human_resources:"Human Resources",bodywork_paint:"Bodywork and paint",tow_driver:"Tow driver",apprentice:"Apprentice",other:"Something else"};
-function loadApps(){return api("applications?select="+RC_COLS+"&order=created_at.desc&limit=100").then(function(r){ST.apps=r||[];ST.appsMissing=false}).catch(function(e){if(e&&e.message==="auth")throw e;ST.appsMissing=true})}
+function loadApps(){return apiAll("applications?select="+RC_COLS+"&order=created_at.desc,id.desc").then(function(r){ST.apps=r||[];ST.appsMissing=false}).catch(function(e){if(e&&e.message==="auth")throw e;ST.appsMissing=true})}
 function appsHtml(){return'<div class="card sp">'+sec("\u2605","Recruitment has moved","Applications now have their own section")+'<p class="note">Review applications, add private notes and open or close roles in the Recruitment section.</p><a class="btn" href="#recruitment">Open Recruitment</a></div>'}
 /* ---------- recruitment management (managers only; enforced by RLS in the database) ---------- */
 var RS={new:"Pending",reviewing:"Under Review",interview:"Interview",accepted:"Accepted",rejected:"Rejected"};
@@ -341,7 +360,7 @@ var VAC_COLS="role,is_open,is_public,title,tagline,responsibilities,requirements
 var IV_COLS="id,application_id,interviewer_id,scheduled_at,ends_at,duration_minutes,location,prep_notes,status,requested_alt_at,applicant_message,outcome_notes,recommendation";
 var RC={apps:[],roles:{},events:{},ivs:[],staff:[],stats:null,open:null,edit:null,role:"all",status:"all",rev:"all",from:"",to:"",q:"",token:{},err:"",loaded:false,busy:false};
 function rcLoad(){return Promise.all([
-  api("applications?select="+RC_COLS+"&order=created_at.desc&limit=500").then(function(r){RC.apps=r||[]}),
+  apiAll("applications?select="+RC_COLS+"&order=created_at.desc,id.desc").then(function(r){RC.apps=r||[]}),
   api("recruitment_roles?select="+VAC_COLS+"&order=sort.asc,role.asc").then(function(r){RC.roles={};(r||[]).forEach(function(x){RC.roles[x.role]=x})}),
   api("interviews?select="+IV_COLS+"&order=scheduled_at.desc&limit=500").then(function(r){RC.ivs=r||[]}),
   rpc("recruitment_stats").then(function(r){RC.stats=(r&&r.ok)?r:null}).catch(function(e){if(e&&e.message==="auth")throw e;RC.stats=null}),
@@ -443,12 +462,12 @@ function rcDetail(a){
      '<button class="alt sm" data-rc="token" data-id="'+i+'">Issue new tracking code</button>');
   return h+'</div>'}
 function rcListHtml(){
-  var l=RC.apps.filter(function(a){return rcMatches(a)});
+  var l=RC.apps.filter(function(a){return rcMatches(a)}),total=l.length;
   if(!l.length)return'<div class="empty">'+(RC.apps.length?"No applications match these filters.":"No applications yet. They appear here as soon as someone applies.")+'</div>';
   var openA=RC.open?RC.apps.filter(function(a){return a.id===RC.open})[0]:null;
-  var tbl='<div class="tw"><table class="ds-dt"><thead><tr><th>Applicant</th><th>Role</th><th>Status</th><th>Applied</th><th>Reviewer</th><th>Interview</th><th><span class="sr">Actions</span></th></tr></thead><tbody>'+l.map(function(a){var o=RC.open===a.id,iv=rcActiveIv(a.id);
+  var tbl='<div class="tw"><table class="ds-dt"><thead><tr><th>Applicant</th><th>Role</th><th>Status</th><th>Applied</th><th>Reviewer</th><th>Interview</th><th><span class="sr">Actions</span></th></tr></thead><tbody>'+pgSlice("apps",l).map(function(a){var o=RC.open===a.id,iv=rcActiveIv(a.id);
     return'<tr class="'+(o?"s-review":"")+'"><td data-label="Applicant"><b>'+esc(a.character_name)+'</b><small>'+esc(a.reference)+'</small></td><td data-label="Role">'+esc((RC.roles[a.role]&&RC.roles[a.role].title)||RL[a.role]||a.role)+'</td><td data-label="Status"><span class="rc-b s-'+esc(a.status)+'">'+esc(RS[a.status]||a.status)+'</span></td><td data-label="Applied">'+esc(new Date(a.created_at).toLocaleDateString())+'</td><td data-label="Reviewer">'+(a.reviewer_id?esc(rcRev(a.reviewer_id)):"None")+'</td><td data-label="Interview">'+(iv?esc(ft(iv.scheduled_at)):"—")+'</td><td class="ds-act"><button type="button" class="alt sm rc-head" data-rc="open" data-id="'+esc(a.id)+'" aria-expanded="'+o+'">'+(o?"Close":"Review")+'</button></td></tr>'}).join("")+'</tbody></table></div>';
-  return tbl+(openA?'<div class="ds-scrim" data-scrim="rc"></div><aside class="card ds-drawer rc-drawer" role="dialog" aria-label="Application from '+esc(openA.character_name)+'"><div class="bk-btns" style="justify-content:space-between"><h3 class="hd bk-h3" style="margin:0">'+esc(openA.character_name)+'</h3><button type="button" class="alt sm" data-rc="open" data-id="'+esc(openA.id)+'">Close</button></div><div class="rc-app open">'+rcDetail(openA)+'</div></aside>':"")}
+  return pgBar("apps",total,"applications")+tbl+(total>25?pgBar("apps",total,"applications").replace(/pgs-apps/g,"pgs-apps-b"):"")+(openA?'<div class="ds-scrim" data-scrim="rc"></div><aside class="card ds-drawer rc-drawer" role="dialog" aria-label="Application from '+esc(openA.character_name)+'"><div class="bk-btns" style="justify-content:space-between"><h3 class="hd bk-h3" style="margin:0">'+esc(openA.character_name)+'</h3><button type="button" class="alt sm" data-rc="open" data-id="'+esc(openA.id)+'">Close</button></div><div class="rc-app open">'+rcDetail(openA)+'</div></aside>':"")}
 document.addEventListener("click",function(e){var t=e.target;if(t&&t.getAttribute&&t.getAttribute("data-scrim")==="rc"){var b=document.querySelector(".rc-drawer [data-rc=open]");if(b)b.click()}});
 document.addEventListener("keydown",function(e){if(e.key==="Escape"){var b=document.querySelector(".rc-drawer [data-rc=open]");if(b)b.click()}});
 function rcHtml(){
@@ -521,7 +540,9 @@ document.addEventListener("change",function(e){var t=e.target.id;
   else if(t==="rc-rev"){RC.rev=e.target.value;rcRender()}
   else if(t==="rc-from"||t==="rc-to"){if(t==="rc-from")RC.from=e.target.value;else RC.to=e.target.value;
     if(RC.from&&RC.to&&RC.from>RC.to){var x=RC.from;RC.from=RC.to;RC.to=x}rcRender()}});
-document.addEventListener("input",function(e){if(e.target.id==="rc-q"){RC.q=e.target.value;var l=document.getElementById("rc-list");if(l)l.innerHTML=rcListHtml()}});
+pgState("apps",function(){var l=document.getElementById("rc-list");if(l)l.innerHTML=rcListHtml()});
+document.addEventListener("change",function(e){if(e.target&&/^rc-/.test(e.target.id||""))pgReset("apps")},true);
+document.addEventListener("input",function(e){if(e.target.id==="rc-q"){pgReset("apps");RC.q=e.target.value;var l=document.getElementById("rc-list");if(l)l.innerHTML=rcListHtml()}});
 /* ---------- staff calendar (bookings + interviews) ---------- */
 var CL={pending:"Pending",alternative_proposed:"Time proposed",alternative_accepted:"New time accepted",approved:"Approved",in_progress:"In progress",completed:"Completed",declined:"Declined",cancelled:"Cancelled"};
 var DUR=[15,20,30,45,60,90,120];
@@ -530,7 +551,7 @@ function calWhen(b){return b.status==="alternative_proposed"?b.proposed_at:(b.sc
 function calSt(){return ST.cm=ST.cm||{mode:"month",a:Date.now(),sel:null,layer:"all"}}
 function ivLoad(){return Promise.all([
   api("interviews?select="+IV_COLS+"&order=scheduled_at.asc&limit=500").then(function(r){CI.ivs=r||[]}),
-  api("applications?select=id,reference,character_name,role,status,reviewer_id&order=created_at.desc&limit=500").then(function(r){CI.applist=r||[];CI.apps={};CI.applist.forEach(function(a){CI.apps[a.id]=a})}),
+  apiAll("applications?select=id,reference,character_name,role,status,reviewer_id&order=created_at.desc,id.desc").then(function(r){CI.applist=r||[];CI.apps={};CI.applist.forEach(function(a){CI.apps[a.id]=a})}),
   rpc("recruitment_staff").then(function(r){CI.staff=Array.isArray(r)?r:[]}).catch(function(e){if(e&&e.message==="auth")throw e})
 ]).then(function(){CI.loaded=true;CI.err=""})}
 function ivWho(id){var s=CI.staff.filter(function(x){return x.user_id===id})[0];return s?s.display_name:(ST.me&&ST.me.user_id===id?ST.me.display_name:"")}
@@ -594,7 +615,7 @@ function ivNewForm(){var v=CI.fv.n;
     '<div class="sp"><button data-ci="create"'+(CI.busy?" disabled":"")+'>Send invitation</button></div></div>';
   return h}
 /* ----- calendar ----- */
-function calMissing(){var d=document.getElementById("cl");if(d&&!window.AGSCHED)d.innerHTML='<div class="card"><h3 class="hd bk-h3">Calendar could not load</h3><p class="note">The files <b>staff/scheduling.js</b> and <b>staff/scheduling.css</b> were not found next to this page. Upload both to the same folder as staff/index.html, then reload (hard refresh if it still looks the same).</p></div>'}
+function calMissing(){var d=document.getElementById("cl");if(d&&!window.AGSCHED){var why=window.AGSCHED_FAIL?'The file <b>staff/'+window.AGSCHED_FAIL+'</b> could not be downloaded (404 or blocked). Check that it was uploaded to the repository with the same folder layout and exact lower-case name, then hard-refresh.':'<b>staff/js/scheduling.js</b> was downloaded but did not start. Open the browser console for the error shown there.';d.innerHTML='<div class="card"><h3 class="hd bk-h3">Calendar could not load</h3><p class="note">'+why+'</p></div>'}}
 function calRender(){if(window.AGSCHED)window.AGSCHED.renderCalendar(document.getElementById("cl"));else calMissing()}
 function calKick(){if(window.AGSCHED)window.AGSCHED.kick();else calMissing()}
 function loadTz(){if(ST.tzLoaded)return Promise.resolve();return rpc("available_slots",{}).then(function(r){if(r&&r.tz){ST.tz=r.tz;ST.tzLoaded=true}}).catch(function(e){if(e&&e.message==="auth")throw e})}
@@ -637,9 +658,9 @@ V.bookings=function(){var hh=(location.hash||"").split("/")[0];ST.ctx=hh==="#man
 setInterval(function(){if(location.hash!=="#bookings"||!sess||!ST.me||!ST.me.active||ST.open||ST.busy||document.hidden||ST.tab!=="bookings")return;
   loadList().then(function(){if(!ST.open&&$b("#bk")&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)))render()}).catch(authErr)},45000);
 document.body.insertAdjacentHTML("beforeend",'<div id="bkg"></div>');
-document.addEventListener("input",function(e){if(e.target&&e.target.id==="bk-q"){ST.q=e.target.value;var r=document.getElementById("bk2-rows");if(r)r.innerHTML=rowsHtml()}});
+document.addEventListener("input",function(e){if(e.target&&e.target.id==="bk-q"){ST.q=e.target.value;pgReset("bookings");var r=document.getElementById("bk2-rows");if(r)r.innerHTML=rowsHtml()}});
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&ST.open&&document.getElementById("bk2-pane")&&!(e.target&&/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))){ST.open=null;ST.armed=null;render()}});
-window.AGX={pill:pill,isRec:isRec,CI:CI,ivLoad:ivLoad,ivCard:ivCard,ivNewForm:ivNewForm,ivWhen:ivWhen,ivWho:ivWho,IV_ACTIVE:IV_ACTIVE,IS:IS,loadEvents:loadEvents,render:render,calRender:calRender,loadTz:loadTz,esc:esc,sec:sec,wallToIso:wallToIso,wallParts:wallParts,ST:ST,rpc:rpc,api:api,isMgr:isMgr,ft:ft,SVC:SVC,STAT:STAT,EVT:EVT,nameOf:nameOf,authErr:authErr,boot:boot,loadList:loadList,loadStaff:loadStaff,say:say,hasSession:function(){return!!sess},token:ensureToken,base:(CFG.url||CFG.SUPABASE_URL).replace(/\/$/,""),key:CFG.key||CFG.SUPABASE_KEY};
+window.AGX={apiAll:apiAll,apiPage:apiPage,pgState:pgState,pgBar:pgBar,pgSlice:pgSlice,pgReset:pgReset,pill:pill,isRec:isRec,CI:CI,ivLoad:ivLoad,ivCard:ivCard,ivNewForm:ivNewForm,ivWhen:ivWhen,ivWho:ivWho,IV_ACTIVE:IV_ACTIVE,IS:IS,loadEvents:loadEvents,render:render,calRender:calRender,loadTz:loadTz,esc:esc,sec:sec,wallToIso:wallToIso,wallParts:wallParts,ST:ST,rpc:rpc,api:api,isMgr:isMgr,ft:ft,SVC:SVC,STAT:STAT,EVT:EVT,nameOf:nameOf,authErr:authErr,boot:boot,loadList:loadList,loadStaff:loadStaff,say:say,hasSession:function(){return!!sess},token:ensureToken,base:(CFG.url||CFG.SUPABASE_URL).replace(/\/$/,""),key:CFG.key||CFG.SUPABASE_KEY};
 render();if(sess)boot();
 /* a full page refresh on any section (Calendar, Recruitment, Parts...) must reopen that section: the views above are registered after the first route() call */
 if(location.hash&&location.hash!=="#home")route();

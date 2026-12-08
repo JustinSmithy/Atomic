@@ -14,8 +14,17 @@ function badge(p,showQty){var s=st(p);
   return'<span class="pill iv-'+s+'">'+t+(showQty?" · "+p.stock_qty:"")+'</span>'}
 function cats(list){var o={};(list||[]).forEach(function(p){if(p.category)o[p.category]=1});return Object.keys(o).sort()}
 function fv(k,d){return INV.f[k]!=null?INV.f[k]:(d==null?"":d)}
-function load(){return Promise.all([X.api("parts?select=*&order=sort.asc,created_at.asc"),X.isMgr()?X.api("part_orders?select=*&order=created_at.desc&limit=50"):Promise.resolve(ST.porders||[])])
-  .then(function(r){ST.parts=r[0]||[];ST.porders=r[1]||[];ST.partsMissing=false})}
+var PO_COLS="id,reference,character_name,contact,note,items,total,status,created_at,stock_deducted,collection_info,customer_message,updated_at";
+INV.po={rows:[],total:0,q:"",status:"all",newCount:0,loading:false,err:"",edit:null};
+function poPath(){var o=INV.po,p="part_orders?select="+PO_COLS+"&order=created_at.desc,id.desc";if(o.status!=="all")p+="&status=eq."+encodeURIComponent(o.status);
+  var q=String(o.q||"").replace(/[,()*%\\"]/g," ").trim();if(q)p+="&or=("+["reference","character_name","contact"].map(function(c){return c+".ilike.*"+encodeURIComponent(q)+"*"}).join(",")+")";return p}
+function loadOrders(){if(!X.isMgr())return Promise.resolve();var S=X.pgState("porders",function(){loadOrders().then(function(){redrawOrders()})}),o=INV.po;o.loading=true;
+  return Promise.all([X.apiPage(poPath(),S.ps,S.pg*S.ps),X.apiPage("part_orders?select=id&status=eq.new",1,0)]).then(function(r){
+    if(!r[0].rows.length&&r[0].total>0&&S.pg>0){S.pg=Math.max(0,Math.ceil(r[0].total/S.ps)-1);return loadOrders()}
+    o.rows=r[0].rows;o.total=r[0].total;o.newCount=r[1].total;o.loading=false;o.err=""}).catch(function(e){o.loading=false;o.err=(e&&e.message)||"Could not load orders.";if(e&&e.message==="auth")throw e})}
+function redrawOrders(){var h=document.getElementById("iv-orders");if(h)h.outerHTML=orders()}
+function load(){return Promise.all([X.api("parts?select=*&order=sort.asc,created_at.asc"),loadOrders()])
+  .then(function(r){ST.parts=r[0]||[];ST.partsMissing=false})}
 function redraw(){try{X.render()}catch(e){}}
 function msg(r,def){return(r&&r.message)||def||"That was not allowed."}
 function shortTxt(r){return r&&r.shortages&&r.shortages.length?" Short: "+r.shortages.map(function(x){return x.name+" (needs "+x.needed+", "+x.on_hand+" in stock)"}).join("; ")+".":""}
@@ -44,10 +53,11 @@ function filtered(){var q=INV.q.toLowerCase();return(ST.parts||[]).filter(functi
   if(INV.cat!=="all"&&p.category!==INV.cat)return false;
   if(q&&(p.name+" "+(p.category||"")+" "+(p.sku||"")).toLowerCase().indexOf(q)<0)return false;
   var s=st(p);if(INV.flt==="low")return s==="low"||s==="out";if(INV.flt==="out")return s==="out";if(INV.flt==="untracked")return s==="untracked";if(INV.flt==="hidden")return!p.active;return true})}
-function tbl(){var L=filtered();if(!L.length)return'<div class="empty">No parts match these filters.</div>';
-  return'<div class="tw"><table class="ds-dt"><thead><tr><th>Part</th><th>Category</th><th class="r">Price</th><th>Stock</th><th class="r">Alert at</th><th>Website</th><th><span class="sr">Actions</span></th></tr></thead><tbody>'+L.map(function(p){
+X.pgState("parts",function(){var m=document.getElementById("iv-tbl");if(m)m.innerHTML=tbl()});
+function tbl(){var L=filtered();if(!L.length)return'<div class="empty">No parts match these filters.</div>';var N=L.length;L=X.pgSlice("parts",L);
+  return X.pgBar("parts",N,"parts")+'<div class="tw"><table class="ds-dt"><thead><tr><th>Part</th><th>Category</th><th class="r">Price</th><th>Stock</th><th class="r">Alert at</th><th>Website</th><th><span class="sr">Actions</span></th></tr></thead><tbody>'+L.map(function(p){
     return'<tr class="'+(p.track_stock&&st(p)==="out"?"s-unassigned":p.track_stock&&st(p)==="low"?"s-paused":"")+'"><td data-label="Part"><b>'+esc(p.name)+'</b>'+(p.sku?'<small>SKU '+esc(p.sku)+'</small>':"")+'</td><td data-label="Category">'+esc(p.category||"—")+'</td><td class="r" data-label="Price">'+money(p.price)+'</td><td data-label="Stock">'+(p.track_stock?'<b>'+p.stock_qty+'</b> ':"")+badge(p)+'</td><td class="r" data-label="Alert at">'+(p.track_stock?p.low_stock_level:"—")+'</td><td data-label="Website">'+(p.active?"Visible":'<span class="pill">Hidden</span>')+'</td><td class="ds-act">'+
-    '<button class="alt sm" data-inv="edit" data-id="'+esc(p.id)+'">Edit</button> '+(p.track_stock?'<button class="alt sm" data-inv="adj" data-id="'+esc(p.id)+'">Adjust stock</button> ':"")+'<button class="alt sm" data-inv="hist" data-id="'+esc(p.id)+'">History</button></td></tr>'}).join("")+'</tbody></table></div>'}
+    '<button class="alt sm" data-inv="edit" data-id="'+esc(p.id)+'">Edit</button> '+(p.track_stock?'<button class="alt sm" data-inv="adj" data-id="'+esc(p.id)+'">Adjust stock</button> ':"")+'<button class="alt sm" data-inv="hist" data-id="'+esc(p.id)+'">History</button></td></tr>'}).join("")+'</tbody></table></div>'+(N>25?X.pgBar("parts",N,"parts").replace(/pgs-parts/g,"pgs-parts-b"):"")}
 function summary(){var P=ST.parts||[],t=P.filter(function(p){return p.track_stock}),low=t.filter(function(p){return st(p)==="low"}),out=t.filter(function(p){return st(p)==="out"});
   function chip(n,l,f,cls){return'<button type="button" class="alt iv-chip '+(cls||"")+(INV.flt===f?" on":"")+'" data-inv="flt" data-f="'+f+'"><b>'+n+'</b> '+l+'</button>'}
   return'<div class="iv-chips">'+chip(P.length,"parts","all")+chip(t.length,"tracked","all")+chip(low.length,"low stock","low","iv-low")+chip(out.length,"out of stock","out","iv-out")+chip(P.length-t.length,"not tracked","untracked")+'</div>'}
@@ -77,13 +87,26 @@ function histPanel(){var h=INV.hist;if(!h)return"";var D=INV.hdata;
    (D.ledger.length?'<div class="tw"><table><tr><th>When</th>'+(h.id==="all"?'<th>Part</th>':"")+'<th>Type</th><th>Change</th><th>Stock</th><th>Reason</th><th>By</th></tr>'+D.ledger.map(function(l){return'<tr><td>'+esc(X.ft(l.created_at))+'</td>'+(h.id==="all"?'<td>'+esc(l.part_name)+'</td>':"")+'<td>'+esc(KIND[l.kind]||l.kind)+'</td><td><b style="color:'+(l.delta<0?'var(--bad,#ff6b6b)':'var(--ok)')+'">'+(l.delta>0?"+":"")+l.delta+'</b></td><td>'+l.qty_before+' → '+l.qty_after+'</td><td style="white-space:normal">'+esc(l.reason||"")+'</td><td>'+esc(l.actor_name)+'</td></tr>'}).join("")+'</table></div>':'<p class="note">No stock movements yet.</p>')+
    (D.audit.length?'<h4 style="margin:18px 0 6px">Catalogue changes</h4><div class="tw"><table><tr><th>When</th><th>Part</th><th>Change</th><th>By</th></tr>'+D.audit.map(function(a){var d=a.detail||{},t=a.action==="price_changed"?"Price "+money(d.from)+" → "+money(d.to):a.action.replace(/_/g," ");if(a.action==="updated")t="Updated "+Object.keys(d).join(", ");return'<tr><td>'+esc(X.ft(a.at))+'</td><td>'+esc(a.part_name)+'</td><td style="white-space:normal">'+esc(t)+'</td><td>'+esc(a.actor_name)+'</td></tr>'}).join("")+'</table></div>':"");
   return'<div class="ds-scrim" data-scrim="1"></div><div class="card ds-drawer iv-panel" role="dialog" aria-label="Part details"><div class="bk-btns" style="justify-content:space-between"><h3 class="hd bk-h3" style="margin:0">'+title+'</h3><button class="alt sm" data-inv="cancel">Close</button></div>'+body+'</div>'}
-function orders(){var o=ST.porders||[];
-  return'<div class="card sp"><h3 class="hd bk-h3">Part orders '+(o.filter(function(x){return x.status==="new"}).length?'<span class="pill a">'+o.filter(function(x){return x.status==="new"}).length+' new to prepare</span>':'')+'</h3><p class="note">Stock for tracked parts is taken off when an order is set to Ready (or Collected) and put back if it is moved back to New or Cancelled.</p>'+
-  (o.length?'<div class="tw"><table class="ds-dt"><thead><tr><th>Ref</th><th>Customer</th><th>Items</th><th class="r">Total</th><th>Status</th></tr></thead><tbody>'+o.map(function(x){
-   return'<tr class="'+(x.status==="new"?"s-review":"")+'"><td data-label="Ref"><b class="ds-ref">'+esc(x.reference)+'</b></td><td data-label="Customer">'+esc(x.character_name)+'<br><small>'+esc(x.contact)+'</small>'+(x.note?'<br><small>'+esc(x.note)+'</small>':"")+'</td><td data-label="Items">'+(x.items||[]).map(function(i){return esc(i.qty)+" × "+esc(i.name)}).join("<br>")+'</td><td class="r" data-label="Total">'+money(x.total)+'</td><td data-label="Status"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-width:230px"><select id="iv-os-'+esc(x.id)+'" aria-label="Status for '+esc(x.reference)+'" style="width:auto">'+["new","ready","collected","cancelled"].map(function(s){return'<option'+(s===x.status?" selected":"")+'>'+s+'</option>'}).join("")+'</select> <button class="alt sm" data-inv="order-set" data-id="'+esc(x.id)+'">Update</button>'+(x.stock_deducted?' <span class="pill ok">Stock taken</span>':"")+'</div></td></tr>'}).join("")+'</tbody></table></div>':'<p class="note">No part orders yet.</p>')+'</div>'}
+function orderTl(x){var T=INV.po.tl;if(!T||T.id!==x.id)return'<button class="alt sm" data-inv="order-tl" data-id="'+esc(x.id)+'">Timeline and notes</button>';
+  var h='<div class="iv-tl" aria-label="Timeline for '+esc(x.reference)+'"><b>Timeline</b> <button class="alt sm" data-inv="order-tl" data-id="">Hide</button>';
+  if(T.loading)return h+'<p class="note">Loading…</p></div>';
+  if(T.err)h+='<div class="jb-err" role="alert">'+esc(T.err)+'</div>';
+  h+='<ol class="bk-tl">'+(T.rows||[]).map(function(e){return'<li class="'+(e.internal?"int":"")+'"><b>'+(e.internal?'Internal note':'Shown to customer')+'</b> <span class="pill'+(e.internal?"":" a")+'">'+(e.internal?"Staff only":"Customer sees this")+'</span><br>'+esc(e.message||e.action)+'<small>'+esc(X.ft(e.at))+'</small></li>'}).join("")+'</ol>'+
+   '<label for="iv-on-'+esc(x.id)+'">Add an internal note (never shown to the customer)</label><input id="iv-on-'+esc(x.id)+'" maxlength="500" placeholder="Staff only"><button class="sm" data-inv="order-note" data-id="'+esc(x.id)+'">Add internal note</button>'+
+   '<p class="note">Customer-visible updates come from status changes and the Message to customer field above.</p></div>';return h}
+function orders(){var o=INV.po,S=X.pgState("porders",function(){loadOrders().then(function(){redrawOrders()})});
+  var bar=o.total?X.pgBar("porders",o.total,"orders"):"";
+  var tools=(window.AGHELP?window.AGHELP.html("orders"):"")+'<div class="tools sp"><label class="sr" for="iv-oq">Search orders</label><input id="iv-oq" type="search" placeholder="Search reference, customer or contact" value="'+esc(o.q)+'"><label class="sr" for="iv-ost">Order status</label><select id="iv-ost">'+[["all","All statuses"],["new","New"],["ready","Ready"],["collected","Collected"],["cancelled","Cancelled"]].map(function(s){return'<option value="'+s[0]+'"'+(o.status===s[0]?" selected":"")+'>'+s[1]+'</option>'}).join("")+'</select></div>';
+  return'<div class="card sp" id="iv-orders"><h3 class="hd bk-h3">Part orders '+(o.newCount?'<span class="pill a">'+o.newCount+' new to prepare</span>':'')+'</h3><p class="note">Stock for tracked parts is taken off when an order is set to Ready (or Collected) and put back if it is moved back to New or Cancelled. Customers follow their order with the reference and access code they were given; what you write under Collection and Message appears on their tracking page.</p>'+tools+
+  (o.err?'<div class="jb-err" role="alert">'+esc(o.err)+'</div>':"")+
+  (o.rows.length?bar+'<div class="tw"><table class="ds-dt"><thead><tr><th>Ref</th><th>Customer</th><th>Items</th><th class="r">Total</th><th>Status</th><th>Customer tracking</th></tr></thead><tbody>'+o.rows.map(function(x){
+   var ed=o.edit===x.id;
+   return'<tr class="'+(x.status==="new"?"s-review":"")+'"><td data-label="Ref"><b class="ds-ref">'+esc(x.reference)+'</b><small>'+esc(X.ft(x.created_at))+'</small></td><td data-label="Customer">'+esc(x.character_name)+'<br><small>'+esc(x.contact)+'</small>'+(x.note?'<br><small>'+esc(x.note)+'</small>':"")+(window.AGCRM2&&window.AGCRM2.poCell?window.AGCRM2.poCell(x):"")+'</td><td data-label="Items">'+(x.items||[]).map(function(i){return esc(i.qty)+" × "+esc(i.name)}).join("<br>")+'</td><td class="r" data-label="Total">'+money(x.total)+'</td><td data-label="Status"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-width:230px"><select id="iv-os-'+esc(x.id)+'" aria-label="Status for '+esc(x.reference)+'" style="width:auto">'+["new","ready","collected","cancelled"].map(function(s){return'<option'+(s===x.status?" selected":"")+'>'+s+'</option>'}).join("")+'</select> <button class="alt sm" data-inv="order-set" data-id="'+esc(x.id)+'">Update</button>'+(x.stock_deducted?' <span class="pill ok">Stock taken</span>':"")+'</div></td>'+
+   '<td data-label="Customer tracking">'+(ed?'<label for="iv-oc-'+esc(x.id)+'">Collection information</label><input id="iv-oc-'+esc(x.id)+'" maxlength="300" value="'+esc(x.collection_info||"")+'" placeholder="Where and when to collect"><label for="iv-om-'+esc(x.id)+'">Message to customer</label><textarea id="iv-om-'+esc(x.id)+'" maxlength="500" rows="2">'+esc(x.customer_message||"")+'</textarea><div class="bk-btns"><button class="sm" data-inv="order-info-save" data-id="'+esc(x.id)+'">Save</button><button class="alt sm" data-inv="order-info" data-id="">Cancel</button></div>':
+     (x.collection_info?'<small><b>Collect:</b> '+esc(x.collection_info)+'</small><br>':"")+(x.customer_message?'<small><b>Message:</b> '+esc(x.customer_message)+'</small><br>':"")+'<button class="alt sm" data-inv="order-info" data-id="'+esc(x.id)+'">'+(x.collection_info||x.customer_message?"Edit":"Add collection info / message")+'</button>')+' '+orderTl(x)+'</td></tr>'}).join("")+'</tbody></table></div>'+(o.total>25?X.pgBar("porders",o.total,"orders").replace(/pgs-porders/g,"pgs-porders-b"):""):'<p class="note">'+(o.loading?"Loading orders…":(o.q||o.status!=="all")?"No orders match these filters.":"No part orders yet.")+'</p>')+'</div>'}
 function managerHtml(){
   var C=cats(ST.parts);
-  return'<div class="card sp"><h3 class="hd bk-h3" style="margin-top:0">Inventory</h3>'+(INV.ok?'<div class="note" role="status" style="color:var(--ok)">'+esc(INV.ok)+'</div>':"")+(INV.err&&!INV.edit&&!INV.adj?'<div class="jb-err" role="alert">'+esc(INV.err)+'</div>':"")+summary()+
+  return'<div class="card sp">'+X.sec("▦","Inventory","Catalogue, stock levels and adjustments")+''+(INV.ok?'<div class="note" role="status" style="color:var(--ok)">'+esc(INV.ok)+'</div>':"")+(INV.err&&!INV.edit&&!INV.adj?'<div class="jb-err" role="alert">'+esc(INV.err)+'</div>':"")+summary()+
   '<div class="tools sp"><input id="iv-q" placeholder="Search name, SKU or category" aria-label="Search parts" value="'+esc(INV.q)+'"><select id="iv-cat" aria-label="Category"><option value="all">All categories</option>'+C.map(function(c){return'<option'+(c===INV.cat?" selected":"")+'>'+esc(c)+'</option>'}).join("")+'</select><select id="iv-flt" aria-label="Filter"><option value="all">All parts</option><option value="low"'+(INV.flt==="low"?" selected":"")+'>Low or out of stock</option><option value="out"'+(INV.flt==="out"?" selected":"")+'>Out of stock</option><option value="untracked"'+(INV.flt==="untracked"?" selected":"")+'>Not tracked</option><option value="hidden"'+(INV.flt==="hidden"?" selected":"")+'>Hidden on website</option></select></div>'+
   '<div class="bk-btns sp"><button data-inv="new">Add a part</button><button class="alt" data-inv="hist" data-id="all">All stock movements</button></div><div id="iv-tbl" class="sp">'+tbl()+'</div></div>'+editPanel()+adjPanel()+histPanel()+orders()}
 
@@ -93,11 +116,12 @@ document.addEventListener("keydown",function(e){if(e.key==="Escape"){var d=docum
 function closePanels(){INV.edit=null;INV.adj=null;INV.hist=null;INV.hdata=null;INV.err="";INV.f={}}
 function busy(on){INV.busy=on;redraw()}
 function saveRefresh(r,ok){if(r&&r.ok){INV.ok=ok;closePanels();return load()}INV.err=msg(r)+shortTxt(r)}
+function loadTl(id){return X.rpc("staff_part_order_events",{p_id:id}).then(function(r){var T=INV.po.tl;if(!T||T.id!==id)return;if(r&&r.ok===false){T.loading=false;T.err=msg(r);T.rows=[]}else{T.loading=false;T.err="";T.rows=r.rows||[]}redrawOrders()}).catch(function(er){X.authErr(er);var T=INV.po.tl;if(T){T.loading=false;T.err=er.message||"Could not load the timeline.";redrawOrders()}})}
 function onClick(e){var b=e.target.closest&&e.target.closest("[data-inv]");if(!b)return;var a=b.dataset.inv,id=b.dataset.id;
   if(a==="cart-clear"){INV.cart={};storeDraw();return}
   if(!X.isMgr())return;
   INV.ok="";
-  if(a==="flt"){INV.flt=b.dataset.f;redraw()}
+  if(a==="flt"){INV.flt=b.dataset.f;X.pgReset("parts");redraw()}
   else if(a==="new"){closePanels();INV.edit={id:null};redraw()}
   else if(a==="edit"){closePanels();INV.edit={id:id};redraw()}
   else if(a==="adj"){closePanels();INV.adj={id:id};INV.f.a_mode="receive";redraw()}
@@ -112,20 +136,26 @@ function onClick(e){var b=e.target.closest&&e.target.closest("[data-inv]");if(!b
   else if(a==="adj-save"){var A={part_id:INV.adj.id,mode:fv("a_mode","receive"),quantity:fv("a_q",""),reason:fv("a_r","")};
     INV.err="";busy(true);X.rpc("staff_adjust_stock",{p:A}).then(function(r){return saveRefresh(r,"Stock updated")}).catch(function(er){X.authErr(er);INV.err=er.message||"Not saved."}).then(function(){busy(false)})}
   else if(a==="del"){if(!confirm("Delete this part? Parts with job, order or stock history cannot be deleted; hide them instead."))return;busy(true);X.rpc("staff_delete_part",{p_id:id}).then(function(r){return saveRefresh(r,"Part deleted")}).catch(function(er){X.authErr(er);INV.err=er.message||"Not deleted."}).then(function(){busy(false)})}
+  else if(a==="order-tl"){if(!id){INV.po.tl=null;redrawOrders();return}INV.po.tl={id:id,loading:true};redrawOrders();loadTl(id)}
+  else if(a==="order-note"){var ni=document.getElementById("iv-on-"+id);if(!ni||!ni.value.trim())return;X.rpc("staff_part_order_note",{p_id:id,p_note:ni.value}).then(function(r){if(r&&r.ok===false){INV.po.tl.err=msg(r);redrawOrders();return}return loadTl(id)}).catch(function(er){X.authErr(er)})}
+  else if(a==="order-info"){INV.po.edit=id||null;redrawOrders()}
+  else if(a==="order-info-save"){var ci=document.getElementById("iv-oc-"+id),cm=document.getElementById("iv-om-"+id);if(!ci||!cm)return;INV.err="";busy(true);X.rpc("staff_update_part_order",{p_id:id,p_collection:ci.value,p_message:cm.value}).then(function(r){if(r&&r.ok){INV.ok="Customer tracking details saved";INV.po.edit=null;return load()}INV.err=msg(r)}).catch(function(er){X.authErr(er);INV.err=er.message||"Not saved."}).then(function(){busy(false)})}
   else if(a==="order-set"){var sel=document.getElementById("iv-os-"+id);if(!sel)return;INV.err="";busy(true);X.rpc("staff_set_part_order",{p_id:id,p_status:sel.value}).then(function(r){if(r&&r.ok){INV.ok="Order updated";return load()}INV.err=msg(r)+shortTxt(r)}).catch(function(er){X.authErr(er);INV.err=er.message||"Not updated."}).then(function(){busy(false)})}}
 function onInput(e){var t=e.target;
   if(t.dataset&&t.dataset.ivCart!==undefined){var n=Math.max(0,parseInt(t.value,10)||0),p=(ST.parts||[]).filter(function(x){return x.id===t.dataset.ivCart})[0];if(p&&p.track_stock&&n>p.stock_qty)n=p.stock_qty;INV.cart[t.dataset.ivCart]=n;if(String(n)!==t.value)t.value=n;cartDraw();return}
   if(t.id==="iv-sq"){INV.sq=t.value;var l=document.getElementById("iv-slist");if(l)l.innerHTML=storeList();return}
-  if(t.id==="iv-q"){INV.q=t.value;var m=document.getElementById("iv-tbl");if(m)m.innerHTML=tbl();return}
+  if(t.id==="iv-oq"){clearTimeout(INV.oqt);INV.oqt=setTimeout(function(){INV.po.q=t.value;X.pgReset("porders");loadOrders().then(function(){redrawOrders();var i=document.getElementById("iv-oq");if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}})},300);return}
+  if(t.id==="iv-q"){INV.q=t.value;X.pgReset("parts");var m=document.getElementById("iv-tbl");if(m)m.innerHTML=tbl();return}
   if(t.dataset&&t.dataset.ivf){INV.f[t.dataset.ivf]=t.type==="checkbox"?t.checked:t.value;if(t.type==="checkbox"||t.id==="iv-a-mode")redraw()}}
 function onChange(e){var t=e.target;
   if(t.id==="iv-scat"){INV.scat=t.value;var l=document.getElementById("iv-slist");if(l)l.innerHTML=storeList()}
-  else if(t.id==="iv-cat"){INV.cat=t.value;var m=document.getElementById("iv-tbl");if(m)m.innerHTML=tbl()}
-  else if(t.id==="iv-flt"){INV.flt=t.value;redraw()}
+  else if(t.id==="iv-ost"){INV.po.status=t.value;X.pgReset("porders");loadOrders().then(redrawOrders)}
+  else if(t.id==="iv-cat"){INV.cat=t.value;X.pgReset("parts");var m=document.getElementById("iv-tbl");if(m)m.innerHTML=tbl()}
+  else if(t.id==="iv-flt"){INV.flt=t.value;X.pgReset("parts");redraw()}
   else if(t.dataset&&t.dataset.ivCart!==undefined)onInput(e)}
 document.addEventListener("click",onClick);document.addEventListener("input",onInput);document.addEventListener("change",onChange);
 
-window.AGINV={managerHtml:managerHtml,storeMount:storeMount,state:INV,load:load};
+window.AGINV={managerHtml:managerHtml,storeMount:storeMount,state:INV,load:load,loadOrders:loadOrders};
 window.V=window.V||{};
 window.V.parts=function(){setTimeout(storeMount,0);return'<div id="inv-store"></div>'};
 var css=document.createElement("style");css.textContent=".iv-chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.iv-chip{padding:8px 12px}.iv-chip.on{background:var(--acc);color:var(--accink)}.iv-chip.iv-low b{color:#ffb020}.iv-chip.iv-out b{color:#ff6b6b}.pill.iv-in{color:var(--ok);border-color:var(--ok)}.pill.iv-low{color:#ffb020;border-color:#ffb020}.pill.iv-out{color:#ff6b6b;border-color:#ff6b6b}.iv-panel{border-color:var(--acc)}.iv-panel .jb-row{display:flex;gap:12px;flex-wrap:wrap}.iv-panel .jb-row>div{flex:1 1 200px}";

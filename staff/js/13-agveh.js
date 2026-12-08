@@ -81,10 +81,12 @@ function vhRoute(t){var el=q("#vh");if(!el||t!==MT)return;
  if(!X.hasSession()){el.innerHTML=signCard("Vehicles");return}
  if(!canV()){el.innerHTML=noAccess("Vehicles");return}
  var s=vhSub();if(s.id)vpLoad(s.id,s.tab,t);else vlLoad(t)}
-function filters(){var o={limit:300};["q","manufacturer","model","plate","customer","status","category"].forEach(function(k){if(VH[k])o[k]=VH[k]});if(VH.review)o.review=true;if(VH.archived)o.archived=true;return o}
+var VS=X.pgState("vehicles",function(){vlLoad(MT)});
+function filters(){var o={limit:VS.ps,offset:VS.pg*VS.ps};["q","manufacturer","model","plate","customer","status","category"].forEach(function(k){if(VH[k])o[k]=VH[k]});if(VH.review)o.review=true;if(VH.archived)o.archived=true;return o}
 function vlLoad(t){var el=q("#vh");if(!VH.list)el.innerHTML='<div class="card"><div class="sk" style="height:240px"></div></div>';
  var jobs=[call("vehicle_list",{p:filters()})];if(isM())jobs.push(call("vehicle_unlinked_bookings",{}));
  Promise.all(jobs).then(function(r){if(t&&t!==MT||!q("#vh"))return;if(r[0].ok===false){q("#vh").innerHTML=failCard(msg(r[0]));return}
+  if(!r[0].rows.length&&r[0].total>0&&VS.pg>0){VS.pg=Math.max(0,Math.ceil(r[0].total/VS.ps)-1);return vlLoad(t)}
   VH.list=r[0];VH.unl=r[1]&&r[1].ok!==false?r[1].rows:null;signMany(r[0].rows.map(function(v){return v.main_photo_path})).then(vlDraw)})}
 function vCard(v){var u=URLS[v.main_photo_path];
  return'<a class="vh-card'+(v.archived?" arch":"")+'" href="#vehicles/'+esc(v.id)+'"><div class="vh-photo">'+(u?'<img src="'+esc(u)+'" alt="Photograph of '+esc([v.manufacturer,v.model].filter(Boolean).join(" "))+'" loading="lazy">':'<div class="vh-ph">'+CAR+'</div>')+'<span class="vh-ref">'+esc(v.ref)+'</span>'+(v.needs_review?'<span class="vh-flag" title="'+esc(v.review_reason||"Needs review")+'">Review</span>':"")+'</div>'+
@@ -109,7 +111,7 @@ function vlDraw(){var el=q("#vh");if(!el||!VH.list)return;var L=VH.list,rows=L.r
   selOpts("vq-status","Workshop status",[["in_workshop","In workshop"],["awaiting_approval","Awaiting approval"],["booked","Booked"],["idle","Not in workshop"]],VH.status,"Any status")+selOpts("vq-category","Category",catOpts(),VH.category,"Any category")+
   '<div class="vh-chk"><label class="p5-ck"><input type="checkbox" data-vq="review"'+(VH.review?" checked":"")+'> Needs review</label><label class="p5-ck"><input type="checkbox" data-vq="archived"'+(VH.archived?" checked":"")+'> Show archived</label></div></div>'+
   '<div class="ds-viewbar"><span class="ds-count" role="status">'+rows.length+' vehicle'+(rows.length===1?"":"s")+'</span><div class="ds-seg" role="group" aria-label="View"><button type="button" class="alt sm'+(VH.view!=="cards"?" on":"")+'" data-vh="view" data-v="table" aria-pressed="'+(VH.view!=="cards")+'">Table</button><button type="button" class="alt sm'+(VH.view==="cards"?" on":"")+'" data-vh="view" data-v="cards" aria-pressed="'+(VH.view==="cards")+'">Photo cards</button></div></div>'+
-  (rows.length?(VH.view==="cards"?'<div class="vh-grid">'+rows.map(vCard).join("")+'</div>':vTable(rows)):'<div class="empty">No vehicles match these filters.</div>')+'</div>';
+  (rows.length?(VH.view==="cards"?'<div class="vh-grid">'+rows.map(vCard).join("")+'</div>':vTable(rows)):'<div class="empty">No vehicles match these filters.</div>')+(L.total>25?X.pgBar("vehicles",L.total,"vehicles"):"")+'</div>';
  qa("[data-vh-link]",el).forEach(function(c){lkEnsure(c.dataset.vhLink)});
  if(VH._focus){var f=q("#"+VH._focus);if(f){f.focus();try{f.setSelectionRange(f.value.length,f.value.length)}catch(e){}}VH._focus=null}}
 
@@ -283,7 +285,7 @@ function vpDo(fn,args,ok,after){if(VP.busy)return;VP.busy=true;VP.err=VP.msg="";
 function vpOrWs(fn,args,ok){var inWs=q("[data-vh-ws]")&&!q("#vh");call(fn,args).then(function(r){if(inWs){qa("[data-vh-ws]").forEach(function(c){wsEnsure(c.dataset.vhWs,true)});return}if(r.ok===false){VP.err=msg(r);return vpDraw()}VP.msg=ok;vpReload()})}
 document.addEventListener("input",function(e){var t=e.target;if(!t)return;
  if(t.dataset&&t.dataset.vf)FV[t.dataset.vf]=t.value;
- if(t.dataset&&t.dataset.vq){var k=t.dataset.vq;if(t.type==="checkbox"){VH[k]=t.checked;VH.list=null;vlLoad(MT);return}VH[k]=t.value;if(k==="manufacturer")VH.model="";if(t.tagName==="SELECT"){VH.list=null;vlLoad(MT);return}VH._focus=t.id;clearTimeout(VH._t);VH._t=setTimeout(function(){vlLoad(MT)},300)}});
+ if(t.dataset&&t.dataset.vq){var k=t.dataset.vq;X.pgReset("vehicles");if(t.type==="checkbox"){VH[k]=t.checked;VH.list=null;vlLoad(MT);return}VH[k]=t.value;if(k==="manufacturer")VH.model="";if(t.tagName==="SELECT"){VH.list=null;vlLoad(MT);return}VH._focus=t.id;clearTimeout(VH._t);VH._t=setTimeout(function(){vlLoad(MT)},300)}});
 document.addEventListener("change",function(e){var t=e.target;if(t&&t.dataset&&t.dataset.vf)FV[t.dataset.vf]=t.value});
 window.P6={inject:inject};
 /* the first route() ran before this module registered: re-dispatch for the page it owns */

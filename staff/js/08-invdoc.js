@@ -23,7 +23,8 @@ function f2(n){return(Math.round(n*100)/100).toString()}
 
 function statusText(d){return d.status==="voided"?"VOID":d.status==="paid"?"PAID IN FULL":""}
 
-function buildPdf(d){
+function buildPdf(d){if(window.AGRPT&&window.AGRPT.invoice)return window.AGRPT.invoice(d);return legacyPdf(d)}
+function legacyPdf(d){
   var H=842,M=48,R=547,pages=[],ops=[],y=0;
   function newPage(){ops=[];pages.push(ops);y=52}
   function text(x,yy,s,size,bold,align,gray){s=pesc(clean(s));if(align==="r")x-=sw(clean(arguments[2]),bold,size);

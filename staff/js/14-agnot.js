@@ -36,7 +36,7 @@ function paintBell(fresh){if(!bell)return;var n=bell.querySelector(".ag-n");if(!
 var polling=0;function start(){if(polling)return;polling=1;setInterval(function(){if(document.visibilityState!=="hidden"&&live())cnt()},15000);
   document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"&&live())cnt()});window.addEventListener("focus",function(){if(live())cnt()})}
 function tick(){if(live()){if(N.uid!==ST.me.user_id){N.uid=ST.me.user_id;N.latest=-1;N.rows=[];N.ok=false}start();if(N.latest===-1)cnt()}else{N.ok=false;N.latest=-1;N.uid=null}}
-setInterval(tick,1500);tick();
+setInterval(function(){if(document.visibilityState!=="hidden")tick()},3000);tick();
 
 /* ---- marking ---- */
 function setRead(ids,read){ids=ids.map(Number);var touched=0;
@@ -62,12 +62,18 @@ try{new MutationObserver(function(){if(!np.hidden&&N.ok)loadPop().then(drawPop)}
 /* ---- full page ---- */
 function onPage(){return!!q("#nt-page")}
 V.notifications=function(){setTimeout(function(){if(!live()){var e=q("#nt-page");if(e)e.innerHTML='<div class="card"><p class="note">Sign in on the Bookings page to see your notifications.</p><a class="btn" href="#bookings">Go to sign in</a></div>';return}loadPage(true)},0);return'<div id="nt-page"><div class="card"><div class="sk" style="height:200px"></div></div></div>'};
-function loadPage(reset){var P=N.pg;if(P.busy)return;P.busy=true;var off=reset?0:P.rows.length;
- call("notif_list",{p:{category:P.cat,unread:P.unread,limit:30,offset:off}}).then(function(r){P.busy=false;if(r.ok===false){P.err=true;drawPage();return}P.err=false;P.rows=reset?r.rows:P.rows.concat(r.rows);P.total=r.total;P.loaded=true;N.unread=r.unread;N.counts=r.counts||{};paintBell(false);drawPage()})}
+var NS=X.pgState("notifs",function(){loadPage(false)});
+function loadPage(reset){var P=N.pg;if(P.busy)return;P.busy=true;if(reset)X.pgReset("notifs");
+ call("notif_list",{p:{category:P.cat,unread:P.unread,limit:NS.ps,offset:NS.pg*NS.ps}}).then(function(r){P.busy=false;if(r.ok===false){P.err=true;drawPage();return}if(!r.rows.length&&r.total>0&&NS.pg>0){NS.pg=Math.max(0,Math.ceil(r.total/NS.ps)-1);return loadPage(false)}P.err=false;P.rows=r.rows;P.total=r.total;P.loaded=true;N.unread=r.unread;N.counts=r.counts||{};paintBell(false);drawPage()})}
+function grp(t){var d=new Date(t),n=new Date(),s=function(x){return new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime()},diff=Math.round((s(n)-s(d))/864e5);return isNaN(diff)?"Earlier":diff<=0?"Today":diff===1?"Yesterday":diff<7?"This week":"Earlier"}
+function grouped(rows){var out="",last=null,cnt={};rows.forEach(function(r){var g=grp(r.created_at);cnt[g]=(cnt[g]||0)+1});
+ rows.forEach(function(r){var g=grp(r.created_at);if(g!==last){if(last!==null)out+='</div>';out+='<div class="nt-grp" role="group" aria-label="'+g+'"><h3 class="nt-gh">'+g+' <small>'+cnt[g]+'</small></h3>';last=g}
+  out+='<div class="nt-row">'+item(r,"page")+'<button type="button" class="alt sm nt-tg" data-nt="toggle" data-id="'+r.id+'" data-r="'+(r.read?0:1)+'" aria-label="'+(r.read?"Mark as unread: ":"Mark as read: ")+esc(r.title)+'">'+(r.read?"Mark unread":"Mark read")+'</button></div>'});
+ return out+(last!==null?'</div>':"")}
 function drawPage(){var el=q("#nt-page");if(!el)return;var P=N.pg;
  el.innerHTML='<div class="p5-head"><div class="sec"><div class="ico">✉</div><div><h2>Notifications</h2><small>'+(N.unread?N.unread+" unread":"You are all caught up")+'</small></div></div><div class="p5-right">'+(N.unread?'<button data-nt="page-read-all">Mark '+(P.cat?esc((CAT[P.cat]||[])[1]||"these"):"all")+' as read</button>':"")+'</div></div>'+
   '<div class="card">'+chips(P.cat||"all","data-ntf",N.counts)+'<label class="p5-ck nt-un"><input type="checkbox" data-nt="unread-only"'+(P.unread?" checked":"")+'> Unread only</label>'+
-  (P.err?'<p class="note">Could not load notifications. <button class="alt sm" data-nt="retry">Try again</button></p>':P.rows.length?'<div class="nt-list">'+P.rows.map(function(r){return'<div class="nt-row">'+item(r,"page")+'<button type="button" class="alt sm nt-tg" data-nt="toggle" data-id="'+r.id+'" data-r="'+(r.read?0:1)+'">'+(r.read?"Mark unread":"Mark read")+'</button></div>'}).join("")+'</div>'+(P.rows.length<P.total?'<p class="sp"><button class="alt" data-nt="more"'+(P.busy?" disabled":"")+'>Load more ('+(P.total-P.rows.length)+' more)</button></p>':""):'<div class="empty">'+(P.loaded?"No notifications here yet.":"Loading…")+'</div>')+'</div>'}
+  (P.err?'<p class="note">Could not load notifications. <button class="alt sm" data-nt="retry">Try again</button></p>':P.rows.length?'<div class="nt-list">'+grouped(P.rows)+'</div>'+(P.total>25?X.pgBar("notifs",P.total,"notifications"):""):'<div class="empty">'+(P.loaded?"No notifications here yet.":"Loading…")+'</div>')+'</div>'}
 
 /* ---- events ---- */
 document.addEventListener("click",function(e){var t=e.target;if(!t.closest)return;

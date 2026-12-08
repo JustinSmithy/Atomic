@@ -63,9 +63,11 @@ function route(sec){var h=(location.hash||"").slice(1).split("/");return{id:h[1]
 V.inspections=function(){var t=ticket();setTimeout(function(){whenReady(function(){insRoute(t)})},0);return'<div id="qi"></div>'};
 function insRoute(t){var el=q("#qi");if(!el||t!==MT)return;if(!X.hasSession()){el.innerHTML=signCard("Inspections");return}if(!canV()){el.innerHTML=noAccess("Inspections");return}
  var s=route();if(s.id)ieLoad(s.id,t);else idLoad(t)}
+var IS_=X.pgState("insp",function(){idLoad(MT)}),QS_=X.pgState("quotes",function(){qdLoad(MT)});
+function idParams(){var o={limit:IS_.ps,offset:IS_.pg*IS_.ps};if(ID.q)o.q=ID.q;if(ID.status)o.status=ID.status;return o}
+function qdParams(){var o={limit:QS_.ps,offset:QS_.pg*QS_.ps,current_only:true};if(QD.q)o.q=QD.q;if(QD.status)o.status=QD.status;return o}
 function idLoad(t){var el=q("#qi");if(!ID.list)el.innerHTML='<div class="card"><div class="sk" style="height:220px"></div></div>';
- var o={limit:200};if(ID.q)o.q=ID.q;if(ID.status)o.status=ID.status;
- call("inspection_list",{p:o}).then(function(r){if(t!==MT||!q("#qi"))return;if(r.ok===false){q("#qi").innerHTML=failCard(msg(r),"ins");return}ID.list=r;idDraw()})}
+ call("inspection_list",{p:idParams()}).then(function(r){if(t!==MT||!q("#qi"))return;if(r.ok===false){q("#qi").innerHTML=failCard(msg(r),"ins");return}if(!r.rows.length&&r.total>0&&IS_.pg>0){IS_.pg=Math.max(0,Math.ceil(r.total/IS_.ps)-1);return idLoad(t)}ID.list=r;idDraw()})}
 function idRow(i){return'<a class="qi-row" href="#inspections/'+esc(i.id)+'"><div class="qi-rm"><b>'+esc(i.ref)+'</b><span class="vh-plate">'+esc(i.plate||"")+'</span></div><div class="qi-rc"><b>'+esc([i.manufacturer,i.model].filter(Boolean).join(" ")||"Vehicle")+'</b><small>'+esc(TYPEN[i.type]||i.type)+(i.booking_reference?" · "+esc(i.booking_reference):"")+" · "+esc(i.mechanic_name||"")+'</small></div>'+
  '<div class="qi-rr">'+stpill(i.status)+(i.status==="completed"?ovchip(i.overall):"")+(i.open_critical>0?'<span class="pill bad">'+i.open_critical+' critical</span>':i.open_fails>0?'<span class="pill bad">'+i.open_fails+' fail</span>':"")+(i.published?'<span class="pill ok">Published</span>':"")+'<small>'+esc(dstr(i.completed_at||i.started_at))+'</small></div></a>'}
 function idTable(rows){return'<div class="tw"><table class="ds-dt"><thead><tr><th>Inspection</th><th>Vehicle</th><th>Job / type</th><th>Mechanic</th><th>Result</th><th>Date</th></tr></thead><tbody>'+rows.map(function(i){
@@ -81,7 +83,7 @@ function idDraw(){var el=q("#qi");if(!el||!ID.list)return;var rows=ID.list.rows|
  var chips=[["","All"],["draft","Drafts"],["completed","Completed"],["cancelled","Cancelled"]].map(function(c){return'<button type="button" class="qi-chip'+(ID.status===c[0]?" on":"")+'" data-qi="is-flt" data-k="'+c[0]+'">'+c[1]+'</button>'}).join("");
  el.innerHTML=head("◎","Inspections","Digital vehicle inspections, drafts and reports",isM()?'<a class="btn alt sm" href="#inspection-templates">Templates</a>':"")+
   '<div class="card sp"><div class="g g2"><div><label for="id-q">Search</label><input id="id-q" data-qf="id-q" placeholder="Reference, plate, make or model" value="'+esc(ID.q)+'" maxlength="40"></div><div class="qi-chips">'+chips+'</div></div>'+startCard()+'</div>'+
-  '<div class="card sp">'+X.sec("◎","Inspections",rows.length+" shown")+(rows.length?idTable(rows):'<p class="note">No inspections yet. Mechanics start them from the job worksheet and managers can start one above.</p>')+'</div>'}
+  '<div class="card sp">'+'<h3 class="ds-h3">'+(ID.list.total!=null?ID.list.total:rows.length)+" inspection"+((ID.list.total!=null?ID.list.total:rows.length)===1?"":"s")+" matching</h3>"+(rows.length?idTable(rows)+(ID.list.total>25?X.pgBar("insp",ID.list.total,"inspections"):""):'<p class="note">No inspections yet. Mechanics start them from the job worksheet and managers can start one above.</p>')+'</div>'}
 
 /* ======================= inspections: editor ======================= */
 var IE={id:null,d:null,items:[],f:{},dirty:false,saving:false,at:null,msg:"",err:"",confirm:false,timer:0,busy:false,sel:{},reopen:false};
@@ -191,9 +193,8 @@ V.quotations=function(){var t=ticket();setTimeout(function(){whenReady(function(
 function qqRoute(t){var el=q("#qq");if(!el||t!==MT)return;if(!X.hasSession()){el.innerHTML=signCard("Quotations");return}if(!canV()){el.innerHTML=noAccess("Quotations");return}
  var s=route();if(s.id)qbLoad(s.id,t);else qdLoad(t)}
 function qdLoad(t){var el=q("#qq");if(!QD.list)el.innerHTML='<div class="card"><div class="sk" style="height:240px"></div></div>';
- var o={limit:300,current_only:true};if(QD.q)o.q=QD.q;if(QD.status)o.status=QD.status;
- Promise.all([call("quote_list",{p:o}),call("quote_settings_get",{}),X.api("bookings?select=id,reference,character_name,vehicle,vehicle_reg,status&status=in.(approved,in_progress,alternative_accepted)&order=created_at.desc&limit=100").catch(function(){return[]})]).then(function(r){if(t&&t!==MT||!q("#qq"))return;
-  if(r[0].ok===false){q("#qq").innerHTML=failCard(msg(r[0]),"qd");return}QD.list=r[0];QD.set=r[1].ok===false?null:r[1];QD.bk=Array.isArray(r[2])?r[2]:[];qdDraw()})}
+ Promise.all([call("quote_list",{p:qdParams()}),call("quote_settings_get",{}),X.api("bookings?select=id,reference,character_name,vehicle,vehicle_reg,status&status=in.(approved,in_progress,alternative_accepted)&order=created_at.desc&limit=100").catch(function(){return[]})]).then(function(r){if(t&&t!==MT||!q("#qq"))return;
+  if(r[0].ok===false){q("#qq").innerHTML=failCard(msg(r[0]),"qd");return}if(!r[0].rows.length&&r[0].total>0&&QS_.pg>0){QS_.pg=Math.max(0,Math.ceil(r[0].total/QS_.ps)-1);return qdLoad(t)}QD.list=r[0];QD.set=r[1].ok===false?null:r[1];QD.bk=Array.isArray(r[2])?r[2]:[];qdDraw()})}
 function qrow(x){return'<a class="qi-row" href="#quotations/'+esc(x.id)+'"><div class="qi-rm"><b>'+esc(x.ref)+(x.version>1?" v"+x.version:"")+'</b>'+(x.kind==="supplementary"?'<span class="pill a">Additional repair</span>':"")+'</div><div class="qi-rc"><b>'+esc(x.customer||"")+'</b><small>'+esc(x.booking_reference||"")+" · "+esc(x.plate||"")+(x.title?" · "+esc(x.title):"")+'</small></div>'+
  '<div class="qi-rr">'+qpill(x.status)+(x.customer_messages>0&&x.status==="awaiting_customer"?'<span class="pill a">Customer question</span>':"")+'<b>'+money(x.total)+'</b><small>'+(x.status==="awaiting_customer"&&x.valid_until?"Expires "+esc(dstr(x.valid_until)):esc(dstr(x.responded_at||x.issued_at||x.created_at)))+'</small></div></a>'}
 function sumTiles(S){var g=function(k){return S[k]||{count:0,total:0}},acc={count:g("accepted").count+g("partially_accepted").count+g("converted").count,total:g("accepted").total+g("partially_accepted").total+g("converted").total};
@@ -207,10 +208,10 @@ function qdDraw(){var el=q("#qq");if(!el||!QD.list)return;var L=QD.list,rows=L.r
  el.innerHTML=head("$","Quotations","Estimates, customer approval and additional repairs")+(QD.err?'<div class="jb-err sp" role="alert">'+esc(QD.err)+'</div>':"")+(QD.msg?'<div class="bk-note good sp" role="status">'+esc(QD.msg)+'</div>':"")+
   '<div class="sp">'+sumTiles(L.summary||{})+'</div>'+
   '<div class="card sp"><div class="g g2"><div><label for="qd-q">Search</label><input id="qd-q" data-qf="qd-q" placeholder="Reference, booking, customer or plate" maxlength="40" value="'+esc(QD.q)+'"></div><div><label for="qd-b">New quotation for a booking</label><div class="qi-inl"><select id="qd-b" data-qf="qd-b"><option value="">Choose a booking…</option>'+(QD.bk||[]).map(function(b){return'<option value="'+esc(b.id)+'"'+(QD.newB===b.id?" selected":"")+'>'+esc(b.reference+" · "+b.character_name+" · "+(b.vehicle_reg||b.vehicle||""))+'</option>'}).join("")+'</select><button data-qi="qd-new">Create</button></div></div></div><div class="qi-chips sp">'+chips+'</div>'+settingsCard()+'</div>'+
-  '<div class="card sp">'+X.sec("$","Quotations",rows.length+" shown"+(isM()?"":" (your assigned jobs)"))+(rows.length?qTable(rows):'<p class="note">No quotations match. Quotations are optional: create one from a booking or from a completed inspection when a customer needs an estimate.</p>')+
+  '<div class="card sp">'+'<h3 class="ds-h3">'+(L.total!=null?L.total:rows.length)+" quotation"+((L.total!=null?L.total:rows.length)===1?"":"s")+" matching"+(isM()?"":" (your assigned jobs)")+"</h3>"+(rows.length?qTable(rows)+(L.total>25?X.pgBar("quotes",L.total,"quotations"):""):'<p class="note">No quotations match. Quotations are optional: create one from a booking or from a completed inspection when a customer needs an estimate.</p>')+
   '<p class="note sp">Quoted amounts are estimates. They are never added to invoices or payments until the work is invoiced.</p></div>'}
 function qdClick(a,b){
- if(a==="qd-flt"){QD.status=b.dataset.k;QD.list=null;qdLoad(MT)}
+ if(a==="qd-flt"){X.pgReset("quotes");QD.status=b.dataset.k;QD.list=null;qdLoad(MT)}
  else if(a==="qd-new"){var bid=gv("qd-b");if(!bid){QD.err="Choose a booking first.";return qdDraw()}QD.err="";call("quote_create",{p:{booking_id:bid,kind:"standard"}}).then(function(r){if(r.ok===false){QD.err=msg(r);return qdDraw()}location.hash="#quotations/"+r.id})}
  else if(a==="qs-save"){QD.err=QD.msg="";call("quote_settings_save",{p:{mechanics_need_approval:q("#qs-a").checked,supplementary_needs_approval:q("#qs-s").checked,default_valid_days:gv("qs-d")}}).then(function(r){if(r.ok===false)QD.err=msg(r);else QD.msg="Settings saved.";qdLoad(MT)})}}
 
@@ -344,7 +345,7 @@ document.addEventListener("click",function(e){var t=e.target;if(!t.closest)retur
  if(a==="lb"){lightbox(b.dataset.p,b.dataset.c);return}
  if(a==="reload"){var k=b.dataset.k;if(k==="ins"){ID.list=null;idLoad(MT)}else if(k==="ie")ieLoad(IE.id,MT);else if(k==="tp")tpLoad(MT);else if(k==="qd"){QD.list=null;qdLoad(MT)}else if(k==="qb")qbLoad(QB.id,MT);return}
  if(vw==="inspections"){
-  if(a==="is-flt"){ID.status=b.dataset.k;ID.list=null;idLoad(MT)}
+  if(a==="is-flt"){X.pgReset("insp");ID.status=b.dataset.k;ID.list=null;idLoad(MT)}
   else if(a==="is-find"){ID.start.q=gv("is-q");ID.start.type=gv("is-type");call("vehicle_list",{p:{q:ID.start.q,limit:8}}).then(function(r){ID.start.res=r.ok===false?[]:(r.rows||[]);ID.err=r.ok===false?msg(r):"";idDraw()})}
   else if(a==="is-start"){ID.start.type=gv("is-type")||ID.start.type;call("inspection_start",{p:{vehicle_id:b.dataset.v,type:ID.start.type}}).then(function(r){if(r.ok===false){ID.err=msg(r);return idDraw()}location.hash="#inspections/"+r.id})}
   else ieClick(a,b)}
@@ -358,8 +359,8 @@ document.addEventListener("input",function(e){var t=e.target;if(!t||!t.dataset)r
  if(f==="ie-mile"){IE.f.mileage=t.value;schedSave()}else if(f==="ie-sum"){IE.f.summary=t.value;schedSave()}else if(f==="ie-int"){IE.f.internal=t.value;schedSave()}
  else if(f==="qf-title")QB.f.title=t.value;else if(f==="qf-est")QB.f.est=t.value;else if(f==="qf-valid")QB.f.valid=t.value;else if(f==="qf-cn")QB.f.cn=t.value;else if(f==="qf-in")QB.f.in=t.value;
  else if(f==="qf-dr")QB.f.dr=t.value;else if(f==="qf-disc"){QB.f.disc=t.value;qbTotals()}
- else if(f==="id-q"){clearTimeout(qt);qt=setTimeout(function(){ID.q=t.value;ID.list=null;ID.listBusy=1;call("inspection_list",{p:{limit:200,q:ID.q,status:ID.status||undefined}}).then(function(r){if(r.ok!==false&&view()==="inspections"&&!route().id){ID.list=r;focusKeep(idDraw)}})},350)}
- else if(f==="qd-q"){clearTimeout(qt);qt=setTimeout(function(){QD.q=t.value;call("quote_list",{p:{limit:300,current_only:true,q:QD.q,status:QD.status||undefined}}).then(function(r){if(r.ok!==false&&view()==="quotations"&&!route().id){QD.list=r;focusKeep(qdDraw)}})},350)}
+ else if(f==="id-q"){clearTimeout(qt);qt=setTimeout(function(){ID.q=t.value;X.pgReset("insp");ID.list=null;ID.listBusy=1;call("inspection_list",{p:idParams()}).then(function(r){if(r.ok!==false&&view()==="inspections"&&!route().id){ID.list=r;focusKeep(idDraw)}})},350)}
+ else if(f==="qd-q"){clearTimeout(qt);qt=setTimeout(function(){QD.q=t.value;X.pgReset("quotes");call("quote_list",{p:qdParams()}).then(function(r){if(r.ok!==false&&view()==="quotations"&&!route().id){QD.list=r;focusKeep(qdDraw)}})},350)}
  else if(f==="is-q")ID.start.q=t.value});
 document.addEventListener("change",function(e){var t=e.target;if(!t||!t.dataset)return;
  if(t.dataset.qiFile!=null&&t.files&&t.files[0]){var f=t.files[0],iid=t.dataset.qiFile==="general"?null:Number(t.dataset.qiFile);ieFile(f,iid,t);t.value="";return}

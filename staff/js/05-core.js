@@ -64,7 +64,7 @@ function opsRender(c){var el=q("#op");if(!el)return;
  el.innerHTML=h+'</div></div>'}
 window.V.operations=function(){setTimeout(function(){opsRender(null);wait(function(){
   if(!active()){opsRender(null);return}
-  var jobs=(role()==="manager"||role()==="mechanic")?X.api("jobs?select=status&limit=1000").catch(function(){return[]}):Promise.resolve([]);
+  var jobs=(role()==="manager"||role()==="mechanic")?X.apiAll("jobs?select=id,status&order=id").catch(function(){return[]}):Promise.resolve([]);
   var att=isM()?X.rpc("staff_attendance_summary",{p_days:30}).catch(function(){return null}):Promise.resolve(null);
   Promise.all([X.loadList().catch(function(){}),jobs,att]).then(function(r){var L=ST.list||[],J=r[1]||[],A=r[2]&&r[2].staff||[];
    opsRender({needs:L.filter(function(b){return b.status==="pending"||b.status==="alternative_accepted"}).length,

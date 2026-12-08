@@ -111,7 +111,7 @@ function sItem(s,i,n){
 function svTab(){var L=S.D.services||[];return L.map(function(s,i){return sItem(s,i,L.length)}).join("")}
 
 /* ---------- Team ---------- */
-function tTab(){var T=S.D.team||[],on=!!S.D.settings.team_public;
+function tTab(){var T=S.D.team||[],on=!!(S.D.settings||{}).team_public;
  return'<div class="sw-box"><h3>Public team section</h3><p class="note">Staff are never listed automatically. Only the name, job title and biography you enter below are published. Roles, contact details, attendance and profile photos are never exposed.</p>'+
  ck2("tm-on","Show the “Meet the team” section on the public website",on)+'<div class="sw-btns"><button type="button" data-sw="t-vis">Save</button></div></div>'+
  T.map(function(t,i){var k="tm-"+t.user_id;
