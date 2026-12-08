@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600&family=Big+Shoulders+Display:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261201">
+<link rel="stylesheet" href="styles.css?v=20261206">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -39,13 +39,14 @@
       </ul>
       <ul class="nav-side">
         <li class="dd" id="reqDd">
-          <button class="nl dd-btn" id="reqBtn" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="reqMenu" data-group="track history application">
+          <button class="nl dd-btn" id="reqBtn" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="reqMenu" data-group="track history partorder application">
             <span>My Requests</span>
             <svg class="dd-caret" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 4.2l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
           <ul class="dd-menu" id="reqMenu" aria-label="My Requests" hidden>
             <li><a href="#track" data-r="track"><span class="dd-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4"/></svg></span><span class="dd-txt"><b>Track Booking</b><small>Check the status of a service request</small></span></a></li>
             <li><a href="#history" data-r="history"><span class="dd-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 15l1.6-4.4A2 2 0 018.5 9h7a2 2 0 011.9 1.6L19 15"/><rect x="3.5" y="15" width="17" height="4" rx="1.5"/><circle cx="7.5" cy="17" r=".6"/><circle cx="16.5" cy="17" r=".6"/></svg></span><span class="dd-txt"><b>Vehicle Service History</b><small>See the completed work on your vehicle</small></span></a></li>
+            <li><a href="#partorder" data-r="partorder"><span class="dd-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v10l-8 4-8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/></svg></span><span class="dd-txt"><b>Track Parts Order</b><small>Check an order from the Parts Store</small></span></a></li>
             <li><a href="#application" data-r="application"><span class="dd-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/><circle cx="12" cy="13" r="2"/><path d="M8.5 18c.5-1.7 1.9-2.5 3.5-2.5s3 .8 3.5 2.5"/></svg></span><span class="dd-txt"><b>Track Application</b><small>Check the status of a careers application</small></span></a></li>
           </ul>
         </li>
@@ -69,7 +70,7 @@
       <a href="#home">Home</a><a href="#services">Services</a><a href="#parts">Parts Store</a><a href="#gallery">Gallery</a><a href="#careers">Careers</a><a href="#contact">Contact</a>
     </nav>
     <nav class="f-col" aria-label="Footer: my requests"><h4>My requests</h4>
-      <a href="#book">Book a service</a><a href="#track">Track booking</a><a href="#history">Vehicle service history</a><a href="#application">Track application</a><a href="staff/" data-staff>Staff portal</a>
+      <a href="#book">Book a service</a><a href="#track">Track booking</a><a href="#history">Vehicle service history</a><a href="#application">Track application</a><a href="#partorder">Track parts order</a><a href="staff/" data-staff>Staff portal</a>
     </nav>
     <div class="f-col f-info" id="ftInfo" aria-label="Garage details"></div>
   </div>
@@ -78,7 +79,7 @@
 <a class="btn cta-xl m-cta" href="#book" data-mcta>Book a service</a>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="config.js?v=20261201"></script>
+<script src="config.js?v=20261206"></script>
 <script>/*INVDOC-START*/
 /* ===== Atomic Garage invoice document: real PDF (no libraries), HTML view and print =====
    Input (same for staff and customers):
@@ -105,7 +106,8 @@ function f2(n){return(Math.round(n*100)/100).toString()}
 
 function statusText(d){return d.status==="voided"?"VOID":d.status==="paid"?"PAID IN FULL":""}
 
-function buildPdf(d){
+function buildPdf(d){if(window.AGRPT&&window.AGRPT.invoice)return window.AGRPT.invoice(d);return legacyPdf(d)}
+function legacyPdf(d){
   var H=842,M=48,R=547,pages=[],ops=[],y=0;
   function newPage(){ops=[];pages.push(ops);y=52}
   function text(x,yy,s,size,bold,align,gray){s=pesc(clean(s));if(align==="r")x-=sw(clean(arguments[2]),bold,size);
@@ -198,7 +200,6 @@ function download(d){var b=buildPdf(d),a=document.createElement("a"),u=URL.creat
   setTimeout(function(){URL.revokeObjectURL(u);a.remove()},1500)}
 window.AGDOC={pdf:buildPdf,html:html,print:print,download:download,css:css,money:money,dt:dt,METHOD:METHOD};
 })();
-
 /*INVDOC-END*/</script>
 <script>
 (function(){
@@ -989,9 +990,8 @@ function oneQuote(b,tok,q,reload,ro){
   wrap.appendChild(bar);wrap.appendChild(msgEl);return wrap}
 
 function trackTabs(active){
-  var T=[["track","Track Booking"],["history","Vehicle Service History"],["application","Track Application"]];
+  var T=[["track","Track Booking"],["history","Vehicle Service History"],["application","Track Application"],["partorder","Parts Orders"]];
   var n=el("div",{class:"tc-tabs",role:"navigation","aria-label":"Customer tracking centre"},T.map(function(t){return el("a",{href:"#"+t[0],class:"tc-tab","aria-current":t[0]===active?"page":null,text:t[1]})}));
-  n.appendChild(el("span",{class:"tc-tab tc-off",title:"Parts orders are confirmed by the garage using the contact details you gave; online order tracking is not available.","aria-disabled":"true",text:"Parts orders: by contact"}));
   return el("div",{class:"tc"},[el("p",{class:"eyebrow",text:"Customer tracking centre"}),n]);
 }
 function jumpBar(out){
@@ -1094,7 +1094,58 @@ function pageTrack(q){
       });
       out.appendChild(el("div",{class:"card sp",id:"trk-hist"},[el("h3",{text:"History",style:"font-size:26px;margin-bottom:14px"}),tl]));
     }
-    invoices(b); extras(b);
+    invoices(b); extras(b); feedback(b);
+  }
+  /* Feedback and complaints for this booking (same reference + access code; no account, never published) */
+  function feedback(b){
+    var tok=code.value.trim();
+    rpc("track_feedback",{p_ref:b.reference,p_token:tok}).then(function(r){
+      if(!r||!r.ok)return;
+      var cs=r.complaints||[];
+      if(!r.can_feedback&&!r.feedback&&!r.can_complain&&!cs.length)return;
+      var old=out.querySelector("#trk-fb");if(old)old.remove();
+      var CST={received:"Received",under_review:"Under review",awaiting_response:"Awaiting our response",resolved:"Resolved",closed:"Closed"};
+      var CAT={service_quality:"Service quality",communication:"Communication",pricing:"Pricing",delay:"Delay",damage:"Damage",staff_conduct:"Staff conduct",parts:"Parts",other:"Other"};
+      var box=el("div",{class:"card sp",id:"trk-fb"});
+      box.appendChild(el("h3",{text:"Feedback and complaints",style:"font-size:26px;margin-bottom:6px"}));
+      var msg=el("p",{class:"notice",hidden:true,role:"status"});
+      function say(t,bad){msg.hidden=false;msg.className="notice"+(bad?" bad":"");msg.textContent=t}
+      function sel(id,label,req){var s2=el("select",{id:id});if(!req)s2.appendChild(el("option",{value:"",text:"Not rated"}));else s2.appendChild(el("option",{value:"",text:"Choose…"}));[5,4,3,2,1].forEach(function(n){s2.appendChild(el("option",{value:String(n),text:n+" – "+({5:"Excellent",4:"Good",3:"Fair",2:"Poor",1:"Very poor"})[n]}))});return el("div",null,[el("label",{for:id,text:label}),s2])}
+      if(r.feedback){
+        box.appendChild(el("p",{text:"Thank you for your feedback. You rated your visit "+r.feedback.overall+" out of 5"+(r.feedback.quality?", service quality "+r.feedback.quality+"/5":"")+(r.feedback.communication?", communication "+r.feedback.communication+"/5":"")+"."}));
+        box.appendChild(el("p",{class:"muted",text:"Your feedback is private to the garage. It is never published."}));
+      }else if(r.can_feedback){
+        var fb=el("form",{novalidate:true,id:"trk-fbf"},[el("h4",{text:"How was your visit?",style:"margin:6px 0"}),
+          el("div",{class:"row2"},[sel("fb-o","Overall satisfaction",true),sel("fb-q","Quality of the service",false)]),
+          el("div",{class:"row2"},[sel("fb-c","Communication",false),el("div")]),
+          el("div",{class:"sp"},[el("label",{for:"fb-t",text:"Comments (optional)"}),el("textarea",{id:"fb-t",rows:"3",maxlength:"1500"})]),
+          el("div",{class:"sp"},[el("button",{class:"btn",type:"submit",text:"Send feedback"})]),
+          el("p",{class:"muted",text:"Private to the garage. We never publish customer feedback."})]);
+        fb.addEventListener("submit",function(e){e.preventDefault();var o=fb.querySelector("#fb-o").value;if(!o){say("Choose an overall rating from 1 to 5.",true);return}
+          rpc("submit_feedback",{p:{ref:b.reference,token:tok,overall:+o,quality:fb.querySelector("#fb-q").value?+fb.querySelector("#fb-q").value:null,communication:fb.querySelector("#fb-c").value?+fb.querySelector("#fb-c").value:null,comments:fb.querySelector("#fb-t").value}}).then(function(x){
+            if(x&&x.ok){feedback(b)}else say((x&&x.message)||"We couldn't send your feedback. Please try again.",true)}).catch(function(){say("Couldn't reach the service. Please try again.",true)})});
+        box.appendChild(fb);
+      }
+      if(cs.length){
+        box.appendChild(el("h4",{text:"Your complaints",style:"margin:16px 0 6px"}));
+        cs.forEach(function(k){var dl=el("dl");function add(a2,v){if(v){dl.appendChild(el("dt",{text:a2}));dl.appendChild(el("dd",{text:v}))}}
+          add("Status",CST[k.status]||k.status);add("Category",CAT[k.category]||k.category);add("You wrote",k.description);if((k.responses||[]).length>1){k.responses.forEach(function(r,i){add(i===k.responses.length-1?"Our latest response":"Earlier response ("+fmt(r.at)+")",r.body)})}else add("Our response",k.response);add("Outcome",k.outcome);add("Last updated",fmt(k.updated_at));
+          box.appendChild(el("div",{class:"sp"},[el("strong",{text:k.ref}),dl]))});
+      }
+      if(r.can_complain){
+        var det=el("details",{class:"sp",id:"trk-cmp"},[el("summary",{text:"Report a problem or make a complaint"})]);
+        var cf=el("form",{novalidate:true},[el("div",{class:"sp"},[el("label",{for:"cp-c",text:"What is it about?"}),(function(){var s3=el("select",{id:"cp-c"});Object.keys(CAT).forEach(function(k){s3.appendChild(el("option",{value:k,text:CAT[k]}))});return s3})()]),
+          el("div",{class:"sp"},[el("label",{for:"cp-d",text:"Tell us what happened (10 to 2000 characters)"}),el("textarea",{id:"cp-d",rows:"4",maxlength:"2000"})]),
+          el("div",{style:"position:absolute;left:-9999px","aria-hidden":"true"},[el("input",{id:"cp-w",tabindex:"-1",autocomplete:"off"})]),
+          el("div",{class:"sp"},[el("button",{class:"btn alt",type:"submit",text:"Send complaint"})]),
+          el("p",{class:"muted",text:"A member of management reads every complaint. You can follow its progress here with the same reference and access code."})]);
+        cf.addEventListener("submit",function(e){e.preventDefault();var d=cf.querySelector("#cp-d").value.trim();if(d.length<10){say("Please describe the problem in at least 10 characters.",true);return}
+          rpc("submit_complaint",{p:{ref:b.reference,token:tok,category:cf.querySelector("#cp-c").value,description:d,website:cf.querySelector("#cp-w").value}}).then(function(x){
+            if(x&&x.ok){feedback(b);setTimeout(function(){var m=out.querySelector("#trk-fb");if(m)m.insertBefore(el("p",{class:"notice",role:"status",text:"Your complaint "+x.ref+" has been sent to management. You can follow it here."}),m.children[1])},400)}else say((x&&x.message)||"We couldn't send your complaint. Please try again.",true)}).catch(function(){say("Couldn't reach the service. Please try again.",true)})});
+        det.appendChild(cf);box.appendChild(det);
+      }
+      box.appendChild(msg);out.appendChild(box);
+    }).catch(function(){});
   }
   /* Quotations and inspection reports published for this booking */
   function extras(b,note){
@@ -1198,6 +1249,7 @@ function pageHistory(q){
       if(s.invoice)add("Invoice",s.invoice.number+(s.invoice.status==="paid"?" (paid)":""));
       out.appendChild(el("div",{class:"card sp"},[el("h3",{text:(SVC[s.service_type]||s.service_type)+" · "+fmt(s.date),style:"font-size:24px;margin-bottom:6px"}),s.work_summary?el("p",{text:s.work_summary}):null,dl]));
     });
+    if(window.AGRPT)out.appendChild(el("div",{class:"btns sp"},[el("button",{class:"btn alt",type:"button",text:"Download service history (PDF)",onclick:function(){try{AGRPT.download(AGRPT.history(r,function(k){return SVC[k]||k}),"service-history-"+(v.plate||"vehicle")+".pdf")}catch(e){alert("The report could not be created.")}}})]));
     out.appendChild(el("p",{class:"muted sp",text:"Only work done for your character is listed. Prices are on your invoices, which you can open from Track Booking."}));
   }
   function load(){
@@ -1672,10 +1724,11 @@ function pageParts(){
     var items=Object.keys(basket).filter(function(k){return basket[k]>0}).map(function(k){return{id:k,qty:basket[k]}}),lines=items.map(function(i){var p=byId(i.id);return i.qty+" × "+(p?p.name:"Part")});
     rpc("submit_part_order",{p:{character_name:nm.value,contact:ct.value,note:nt.value,website:"",items:items}}).then(function(r){
       send.disabled=false;
-      if(r&&r.ok){layout.style.display="none";
+      if(r&&r.ok){if(r.token){try{var mp=JSON.parse(LS.get("ag_mine_parts")||"[]");if(mp.indexOf(r.reference)<0)mp.push(r.reference);LS.set("ag_mine_parts",JSON.stringify(mp));LS.set("ag_part_"+r.reference,r.token)}catch(e){}}layout.style.display="none";
         done.appendChild(el("section",{class:"card pt-done",role:"status"},[el("span",{class:"pill ok",text:"Order received"}),el("h2",{text:"Order "+r.reference}),
           el("ul",null,lines.map(function(l){return el("li",{text:l})})),el("p",{class:"pt-total",text:"Total "+money(r.total)}),
-          el("p",{text:"Save this reference. We will contact you using the details you gave to arrange collection. No payment has been taken online."}),
+          r.token?el("div",{class:"notice pt-code"},[el("strong",{text:"Your tracking details"}),el("p",{text:"Reference "+r.reference}),el("p",null,["Access code ",el("code",{text:r.token})]),el("p",{class:"muted",text:"Save both now. The access code is shown only once. Use them in My Requests to follow your order."}),el("a",{class:"btn sm",href:"#partorder?ref="+encodeURIComponent(r.reference)+"&code="+encodeURIComponent(r.token),text:"Track this order",onclick:function(){setTimeout(route,0)}})]):null,
+          el("p",{text:"We will contact you using the details you gave to arrange collection. No payment has been taken online."}),
           el("div",{class:"btns"},[el("a",{class:"btn",href:"#parts",text:"Back to the Parts Store",onclick:function(){setTimeout(route,0)}}),el("a",{class:"btn alt",href:"#home",text:"Home"})])]));window.scrollTo(0,0)}
       else{err.textContent=(r&&r.message)||"Could not send your order.";err.style.display=""}
     }).catch(function(){send.disabled=false;err.textContent="Could not reach the server. Try again.";err.style.display=""})};
@@ -1689,14 +1742,52 @@ function pageParts(){
   upd();
   return f;
 }
-var PAGES={home:pageHome,team:pageTeam,services:pageServices,parts:pageParts,careers:pageCareers,application:pageAppTrack,gallery:pageGallery,book:pageBook,contact:pageContact,track:pageTrack,history:pageHistory};
-var TITLES={home:"Atomic Garage",team:"Meet the Team",services:"Our Services",parts:"Parts Store",careers:"Careers",application:"Application Status",gallery:"Gallery",book:"Book a Service",contact:"Contact",track:"Track Booking",history:"Vehicle Service History"};
+function fmtStamp(i){try{return new Date(i).toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})}catch(e){return""}}
+function pagePartTrack(q){
+  var f=document.createDocumentFragment();
+  f.appendChild(trackTabs("partorder"));f.appendChild(head("Track your parts order","Enter your order reference and private access code."));
+  if(!configured()){f.appendChild(el("p",{class:"notice bad",text:"Tracking isn't available yet."}));return f}
+  var out=el("div",{class:"sp",role:"region","aria-live":"polite"});
+  var ref=el("input",{id:"po-ref",maxlength:"20",autocomplete:"off",placeholder:"PT-XXXXXX",value:q.ref||"",style:"text-transform:uppercase"});
+  var code=el("input",{id:"po-code",maxlength:"80",autocomplete:"off",type:"password",value:q.code||""});
+  var go=el("button",{class:"btn",type:"submit",text:"Check order"});
+  var form=el("form",{novalidate:true},[el("div",{class:"row2"},[el("div",null,[el("label",{for:"po-ref",text:"Order reference"}),ref]),el("div",null,[el("label",{for:"po-code",text:"Private access code"}),code])]),el("div",{class:"sp"},[go])]);
+  f.appendChild(el("div",{class:"card"},[form]));f.appendChild(out);
+  var mine=[];try{mine=JSON.parse(LS.get("ag_mine_parts")||"[]")}catch(e){}
+  if(mine.length){var m=el("div",{class:"sp"},[el("p",{class:"muted",text:"Orders saved in this browser"})]);
+    mine.forEach(function(r){m.appendChild(el("div",{class:"mine"},[el("strong",{text:r}),el("span",null,[el("button",{class:"btn sm",type:"button",text:"Open",onclick:function(){ref.value=r;code.value=LS.get("ag_part_"+r)||"";load()}})])]))});f.appendChild(m)}
+  var ST={new:["Received","The garage has your order and will prepare it."],ready:["Ready to collect","Your parts are ready. See the collection details below."],collected:["Collected","This order has been collected."],cancelled:["Cancelled","This order was cancelled."]};
+  function load(){out.textContent="";var r=ref.value.trim().toUpperCase(),c=code.value.trim();
+    if(!r||!c){out.appendChild(el("p",{class:"notice bad",role:"alert",text:"Enter both your order reference and access code."}));return}
+    go.disabled=true;out.appendChild(el("div",{class:"skel"}));
+    rpc("track_part_order",{p_ref:r,p_token:c}).then(function(d){go.disabled=false;out.textContent="";
+      if(!d||!d.ok){out.appendChild(el("p",{class:"notice bad",role:"alert",text:(d&&d.message)||"No parts order matches that reference and access code."}));return}
+      var s=ST[d.status]||[d.status,""];
+      var card=el("section",{class:"card pt-track",id:"po-main"},[el("p",{class:"eyebrow",text:"Order "+d.reference}),el("h2",{text:s[0]}),el("p",{class:"muted",text:s[1]}),
+        el("p",{class:"muted",text:"Placed "+fmtStamp(d.created_at)+(d.updated_at&&d.updated_at!==d.created_at?" · Updated "+fmtStamp(d.updated_at):"")})]);
+      if(d.status==="ready"||d.collection_info)card.appendChild(el("div",{class:"notice"},[el("strong",{text:"Collection"}),el("p",{text:d.collection_info||"The garage will contact you using the details you gave to arrange collection."})]));
+      if(d.customer_message)card.appendChild(el("div",{class:"notice"},[el("strong",{text:"Message from the garage"}),el("p",{text:d.customer_message})]));
+      var tb=el("table",{class:"pt-lines"},[el("thead",null,[el("tr",null,[el("th",{text:"Part"}),el("th",{class:"r",text:"Qty"}),el("th",{class:"r",text:"Price"}),el("th",{class:"r",text:"Line total"})])])]);
+      var body=el("tbody");(d.items||[]).forEach(function(i){body.appendChild(el("tr",null,[el("td",{text:i.name}),el("td",{class:"r",text:String(i.qty)}),el("td",{class:"r",text:money(i.price)}),el("td",{class:"r",text:money(i.price*i.qty)})]))});
+      tb.appendChild(body);tb.appendChild(el("tfoot",null,[el("tr",null,[el("th",{colspan:"3",text:"Total (no payment taken online)"}),el("th",{class:"r",text:money(d.total)})])]));
+      card.appendChild(el("div",{class:"tw"},[tb]));
+      if(d.note)card.appendChild(el("p",{class:"muted",text:"Your note: "+d.note}));
+      out.appendChild(card);
+      var tl=el("section",{class:"card",id:"po-hist"},[el("h3",{text:"Updates"})]);var ul=el("ol",{class:"tl"});
+      (d.timeline||[]).slice().reverse().forEach(function(e){ul.appendChild(el("li",null,[el("strong",{text:fmtStamp(e.at)}),el("p",{text:e.message||""})]))});
+      tl.appendChild(ul);out.appendChild(tl);
+    }).catch(function(){go.disabled=false;out.textContent="";out.appendChild(el("p",{class:"notice bad",role:"alert",text:"Could not reach the server. Try again."}))})}
+  form.addEventListener("submit",function(e){e.preventDefault();load()});
+  if(q.ref&&q.code)setTimeout(load,0);
+  return f}
+var PAGES={home:pageHome,team:pageTeam,services:pageServices,parts:pageParts,careers:pageCareers,application:pageAppTrack,gallery:pageGallery,book:pageBook,contact:pageContact,track:pageTrack,history:pageHistory,partorder:pagePartTrack};
+var TITLES={home:"Atomic Garage",team:"Meet the Team",services:"Our Services",parts:"Parts Store",careers:"Careers",application:"Application Status",gallery:"Gallery",book:"Book a Service",contact:"Contact",track:"Track Booking",history:"Vehicle Service History",partorder:"Track Parts Order"};
 function route(){
   var h=location.hash.replace(/^#/,"")||"home";
   var parts=h.split("?"), r=parts[0], q={};
   (parts[1]||"").split("&").forEach(function(kv){ if(!kv) return; var i=kv.indexOf("="); try{ q[decodeURIComponent(kv.slice(0,i<0?kv.length:i))]=i<0?"":decodeURIComponent(kv.slice(i+1)); }catch(e){} });
   if(!PAGES[r]) r="home";
-  closeLb(); main.textContent=""; main.className="pg-"+r+((r==="book"||r==="track"||r==="application"||r==="history")?" narrow":""); main.appendChild(PAGES[r](q));
+  closeLb(); main.textContent=""; main.className="pg-"+r+((r==="book"||r==="track"||r==="application"||r==="history"||r==="partorder")?" narrow":""); main.appendChild(PAGES[r](q));
   document.title=(r==="home"?"Atomic Garage — Repairs, Tuning, Custom Builds & Towing":TITLES[r]+" — Atomic Garage");
   var navR=r;
   document.querySelectorAll("#nav [data-r]").forEach(function(a){ if(a.dataset.r===navR) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
@@ -1781,7 +1872,7 @@ function jpeg(url){try{var m=/^data:image\/jpeg;base64,([A-Za-z0-9+\/=]+)$/.exec
 function Doc(footLeft){
   var H=842,W=595,M=44,R=W-M,pages=[],ops=null,y=0,imgs=[];
   var d={H:H,W:W,M:M,R:R,get y(){return y},set y(v){y=v}};
-  d.newPage=function(){ops=[];pages.push({ops:ops,im:{}});y=44};
+  d.runTitle="";d.newPage=function(){ops=[];pages.push({ops:ops,im:{}});y=pages.length>1?58:44};
   d.text=function(x,yy,s,size,bold,align,c){s=clean(s);if(align==="r")x-=sw(s,bold,size);else if(align==="c")x-=sw(s,bold,size)/2;
     ops.push("BT /"+(bold?"F2":"F1")+" "+size+" Tf "+col(c||[0,0,0])+" rg "+f2(x)+" "+f2(H-yy)+" Td ("+pesc(s)+") Tj ET")};
   d.rect=function(x,yy,w,h,c){ops.push(col(c)+" rg "+f2(x)+" "+f2(H-yy-h)+" "+f2(w)+" "+f2(h)+" re f")};
@@ -1805,7 +1896,8 @@ function Doc(footLeft){
     obj(4,"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
     pages.forEach(function(p,i){
       var foot=col([.45,.45,.45])+" rg BT /F1 8 Tf "+f2(M)+" 28 Td ("+pesc(clean(footLeft))+") Tj ET BT /F1 8 Tf "+f2(R-sw("Page "+(i+1)+" of "+n,false,8))+" 28 Td (Page "+(i+1)+" of "+n+") Tj ET";
-      var body=p.ops.join("\n")+"\n"+foot;
+      var run="";if(i>0){run=col(BLK)+" rg 0 "+f2(H-26)+" "+W+" 26 re f "+col(YEL)+" rg 0 "+f2(H-30)+" "+W+" 4 re f BT /F2 9 Tf "+col(YEL)+" rg "+f2(M)+" "+f2(H-17)+" Td (ATOMIC GARAGE) Tj ET BT /F1 8 Tf 1 1 1 rg "+f2(R-sw(clean(d.runTitle||""),false,8))+" "+f2(H-17)+" Td ("+pesc(clean(d.runTitle||""))+") Tj ET\n"}
+      var body=run+p.ops.join("\n")+"\n"+foot;
       var xo=Object.keys(p.im).map(function(nm){return"/"+nm+" "+(imgBase+p.im[nm])+" 0 R"}).join(" ");
       obj(5+i*2,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>"+(xo?" /XObject << "+xo+" >>":"")+" >> /Contents "+(6+i*2)+" 0 R >>");
       obj(6+i*2,"<< /Length "+body.length+" >>\nstream\n"+body+"\nendstream")});
@@ -1816,7 +1908,7 @@ function Doc(footLeft){
     return new Blob(parts,{type:"application/pdf"})};
   d.newPage();return d}
 
-function header(d,title,ref,sub){d.rect(0,0,d.W,78,BLK);d.rect(0,78,d.W,4,YEL);
+function header(d,title,ref,sub){d.runTitle=title+"  "+ref;d.rect(0,0,d.W,78,BLK);d.rect(0,78,d.W,4,YEL);
   d.text(d.M,38,"ATOMIC GARAGE",22,true,null,YEL);d.text(d.M,56,"Workshop, tuning and custom builds - Los Santos",9,false,null,[.8,.8,.8]);
   d.text(d.R,34,title,13,true,"r",[1,1,1]);d.text(d.R,52,ref,11,true,"r",YEL);if(sub)d.text(d.R,66,sub,8,false,"r",[.8,.8,.8]);d.y=108}
 function kv(d,x,yy,k,v,w){d.text(x,yy,k.toUpperCase(),7,true,null,[.45,.45,.45]);wrap(v||"-",true,10,w||200).slice(0,2).forEach(function(l,i){d.text(x,yy+12+i*12,l,10,true)})}
@@ -1865,12 +1957,12 @@ function quotation(q,biz){var d=Doc("Atomic Garage - Quotation "+q.ref+(q.versio
   if(q.title){d.text(d.M,d.y,q.title,12,true);d.y+=18}
   var cx={q:380,u:460,a:d.R};function head(){d.rect(d.M,d.y-11,d.R-d.M,19,BLK);d.text(d.M+6,d.y+2,"Description",9,true,null,YEL);d.text(cx.q,d.y+2,"Qty",9,true,"r",YEL);d.text(cx.u,d.y+2,"Unit price",9,true,"r",YEL);d.text(cx.a-6,d.y+2,"Amount",9,true,"r",YEL);d.y+=24}
   head();var KN={part:"Part",service:"Service",labour:"Labour",charge:"Charge"};
-  (q.lines||[]).forEach(function(l){var desc=l.description+(l.optional?"  (optional)":"");var ls=wrap(desc,false,10,cx.q-d.M-60);var h=ls.length*13+(l.kind?10:0);d.need(h+8);if(d.y<60)head();
+  (q.lines||[]).forEach(function(l){var desc=l.description+(l.optional?"  (optional)":"");var ls=wrap(desc,false,10,cx.q-d.M-112);var h=ls.length*13+(l.kind?10:0);d.need(h+8);if(d.y<60)head();
     d.text(d.M+6,d.y,KN[l.kind]||"",7,true,null,[.45,.45,.45]);ls.forEach(function(s,i){d.text(d.M+44,d.y+i*13,s,10,false)});
     var lab=l.kind==="labour",qty=lab?hrs(l.minutes):String(l.quantity),unit=lab?(q.hourly_rate!=null?money(q.hourly_rate)+"/h":"-"):(l.unit_price!=null?money(l.unit_price):""),amt=lab&&q.hourly_rate==null?"At invoice":money(l.line_total);
     d.text(cx.q,d.y,qty,10,false,"r");d.text(cx.u,d.y,unit,10,false,"r");
     var dec=l.accepted===true?"ACCEPTED":l.accepted===false?"NOT ACCEPTED":"";var c3=l.accepted===false?[.55,.55,.55]:[0,0,0];d.text(cx.a-6,d.y,amt,10,false,"r",c3);
-    d.y+=ls.length*13;if(dec&&q.customer_decision){d.text(d.M+44,d.y,dec,7,true,null,l.accepted?RES.pass[1]:RES.na[1]);d.y+=10}d.y+=4;d.rule(d.y-6,[.88,.88,.88])});
+    d.y+=ls.length*13;if(dec&&q.customer_decision){d.text(d.M+44,d.y,dec,7,true,null,l.accepted?RES.pass[1]:RES.na[1]);d.y+=10}d.y+=8;d.rule(d.y-11,[.88,.88,.88])});
   d.y+=8;function tot(label,val,bold,big){d.need(22);d.text(d.R-190,d.y,label,big?12:10,bold,null,bold?null:[.3,.3,.3]);d.text(d.R-6,d.y,val,big?12:10,bold,"r");d.y+=big?20:15}
   tot("Parts and services",money((Number(q.parts_total)||0)));
   tot(q.labour_unpriced?"Labour (rate not configured - not included)":"Labour (estimated)",q.labour_unpriced?"-":money(q.labour_total));
@@ -1885,11 +1977,70 @@ function quotation(q,biz){var d=Doc("Atomic Garage - Quotation "+q.ref+(q.versio
   ["This is a quotation, not an invoice. Accepting it does not create a payment. The final invoice reflects the authorised work actually completed, the parts used and the labour recorded.","Payments are made in character on GTA World. No real money is involved."].forEach(function(t){wrap(t,false,8.5,d.R-d.M).forEach(function(l){d.text(d.M,d.y,l,8.5,false,null,[.4,.4,.4]);d.y+=11})});
   return d.build()}
 
+/* ---------- invoice (same layout language as the other documents) ---------- */
+var IMETHOD={cash:"Cash",bank_transfer:"Bank transfer",card:"Card",other:"Other"};
+function iqty(l){var q=parseFloat(Number(l.quantity).toFixed(2));return l.kind==="labour"?q+" h":String(q)}
+function iunit(l){return l.percent!=null?parseFloat(Number(l.percent))+"%":(l.unit_price==null?"":money(l.unit_price))}
+function invoice(r){var biz=r.business||{},d=Doc((biz.name||"Atomic Garage")+" - Invoice "+(r.number||"DRAFT")),st=r.status==="voided"?"VOID":r.status==="paid"?"PAID IN FULL":"";
+  header(d,"INVOICE","No. "+(r.number||"DRAFT"),st||(r.issued_at?"Issued "+dt(r.issued_at):""));
+  var y0=d.y;kv(d,d.M,y0,"Billed to",r.customer_name||"-",230);kv(d,d.M+250,y0,"Vehicle",[r.vehicle,r.vehicle_reg].filter(Boolean).join(" - ")||"-",240);
+  kv(d,d.M,y0+38,"Issued",dt(r.issued_at)||"Not issued yet",230);kv(d,d.M+250,y0+38,"Booking reference",r.booking_reference||"-",110);kv(d,d.M+380,y0+38,"Service",r.service_type||"-",110);d.y=y0+80;
+  var cx={q:395,u:470,a:d.R};function head(){d.rect(d.M,d.y-11,d.R-d.M,19,BLK);d.text(d.M+6,d.y+2,"Description",9,true,null,YEL);d.text(cx.q,d.y+2,"Qty",9,true,"r",YEL);d.text(cx.u,d.y+2,"Unit price",9,true,"r",YEL);d.text(cx.a-6,d.y+2,"Amount",9,true,"r",YEL);d.y+=24}
+  d.need(60);head();
+  (r.lines||[]).forEach(function(l){var ls=wrap(l.description,false,10,cx.q-d.M-70),h=ls.length*13+6;var before=d.y;d.need(h+8);if(d.y<before)head();
+    ls.forEach(function(t,i){d.text(d.M+6,d.y+i*13,t,10,false)});d.text(cx.q,d.y,iqty(l),10,false,"r");d.text(cx.u,d.y,iunit(l),10,false,"r");d.text(cx.a-6,d.y,money(l.line_total),10,false,"r");
+    d.y+=ls.length*13+8;d.rule(d.y-11,[.88,.88,.88])});
+  d.y+=8;function tot(label,val,bold,big){d.need(22);d.text(d.R-190,d.y,label,big?12:10,bold,null,bold?null:[.3,.3,.3]);d.text(d.R-6,d.y,val,big?12:10,bold,"r");d.y+=big?20:15}
+  tot("Parts",money(r.parts_total));if(Number(r.services_total)>0)tot("Services",money(r.services_total));tot("Labour",money(r.labour_total));
+  if(Number(r.charges_total)>0)tot("Additional charges",money(r.charges_total));if(Number(r.discount_total)>0)tot("Discounts","-"+money(r.discount_total));
+  d.rule(d.y-9,[.2,.2,.2]);d.y+=4;tot("Total",money(r.total),true,true);if(Number(r.paid_total)>0)tot("Paid",money(r.paid_total));
+  d.need(34);d.rect(d.R-200,d.y-14,200,26,r.status==="voided"?[.85,.85,.85]:YEL);d.text(d.R-192,d.y+3,r.status==="voided"?"Balance (void)":"Balance due",11,true);d.text(d.R-8,d.y+3,money(r.status==="voided"?0:r.balance),12,true,"r");d.y+=30;
+  var pays=r.payments||[];if(pays.length&&r.status!=="voided"){secHead(d,"Payments received");pays.forEach(function(p){d.need(16);d.text(d.M,d.y,dt(p.at)+"  -  "+(IMETHOD[p.method]||p.method)+(p.reference?"  ("+p.reference+")":""),10,false);d.text(d.R-6,d.y,money(p.amount),10,false,"r");d.y+=15})}
+  if(r.notes){secHead(d,"Notes");d.wrapText(d.M,r.notes,10,false,d.R-d.M)}
+  if(biz.payment_terms){secHead(d,"Payment terms");d.wrapText(d.M,biz.payment_terms,10,false,d.R-d.M)}
+  d.need(60);d.y+=10;d.rule(d.y);d.y+=14;
+  ["Payments for this invoice are made in character on GTA World. No real money is involved."].concat(biz.footer_note?[biz.footer_note]:[]).forEach(function(t){wrap(t,false,8.5,d.R-d.M).forEach(function(l){d.need(12);d.text(d.M,d.y,l,8.5,false,null,[.4,.4,.4]);d.y+=11})});
+  return d.build()}
+
+/* ---------- vehicle service history ---------- */
+function history(r,svcName){var v=r.vehicle||{},ref=v.plate||(r.booking&&r.booking.reference)||"",d=Doc("Atomic Garage - Vehicle service history "+ref),sv=r.services||[];
+  header(d,"VEHICLE SERVICE HISTORY",ref,"Completed work only");
+  var y0=d.y;kv(d,d.M,y0,"Vehicle",[v.manufacturer,v.model].filter(Boolean).join(" ")||"Vehicle",230);kv(d,d.M+250,y0,"Registration",v.plate||"-",110);kv(d,d.M+380,y0,"Colour",v.colour||"-",110);
+  kv(d,d.M,y0+38,"Services recorded",String(sv.length),230);kv(d,d.M+250,y0+38,"Report date",dt(new Date()),240);d.y=y0+80;
+  if(!sv.length){d.text(d.M,d.y,"No completed work is recorded for this vehicle yet.",10,false,null,[.3,.3,.3]);d.y+=16}
+  sv.forEach(function(s){var lines=[];if(s.work_summary)lines=wrap(s.work_summary,false,9.5,d.R-d.M-20);
+    var parts=s.parts&&s.parts.length?wrap("Parts fitted: "+s.parts.map(function(p){return p.name+(p.quantity>1?" x "+p.quantity:"")}).join(", "),false,9.5,d.R-d.M-20):[];
+    d.need(50+(lines.length+parts.length)*12);d.rect(d.M,d.y-11,d.R-d.M,18,[.93,.93,.93]);d.rect(d.M,d.y-11,4,18,YEL);
+    d.text(d.M+10,d.y+2,((svcName?svcName(s.service_type):s.service_type)||"Service").toUpperCase(),9,true);d.text(d.R-6,d.y+2,dt(s.date),9,true,"r");d.y+=22;
+    d.text(d.M+10,d.y,"Booking "+(s.reference||"-")+(s.mechanic?"   |   Mechanic: "+s.mechanic:"")+(s.invoice?"   |   Invoice "+s.invoice.number+(s.invoice.status==="paid"?" (paid)":""):""),8.5,false,null,[.4,.4,.4]);d.y+=14;
+    lines.forEach(function(l){d.need(13);d.text(d.M+10,d.y,l,9.5,false);d.y+=12});parts.forEach(function(l){d.need(13);d.text(d.M+10,d.y,l,9.5,true);d.y+=12});d.y+=10});
+  d.need(50);d.y+=6;d.rule(d.y);d.y+=14;
+  wrap("Only work carried out for your character is listed. Prices appear on your invoices. This report was generated from the garage's records on the date shown.",false,8.5,d.R-d.M).forEach(function(l){d.text(d.M,d.y,l,8.5,false,null,[.4,.4,.4]);d.y+=11});
+  return d.build()}
+
+/* ---------- finance report (Phase 11): any fin_report result as a branded multi-page table ---------- */
+function fmtc(c,v){if(v==null||v==="")return"-";if(c.t==="money")return money(v);if(c.t==="date")return dt(v);if(c.t==="pct")return Number(v).toFixed(1)+"%";if(c.t==="datetime")return dtt(v);return String(v)}
+function finreport(r){var cols=r.columns||[],rows=r.rows||[],d=Doc("Atomic Garage - "+(r.title||"Financial report")),BS={cash:"Cash basis (money recorded in and out)",accrual:"Accrual basis (when work is invoiced and parts are used)"};
+  header(d,"FINANCIAL REPORT",r.title||"",dt(r.from)+" to "+dt(r.to));
+  var y0=d.y;kv(d,d.M,y0,"Report",r.title||"-",230);kv(d,d.M+250,y0,"Period",dt(r.from)+" to "+dt(r.to),240);
+  kv(d,d.M,y0+38,"Basis",BS[r.basis]||"Not applicable to this report",230);kv(d,d.M+250,y0+38,"Generated",dtt(r.generated_at)+(r.generated_by?" by "+r.generated_by:""),240);d.y=y0+82;
+  var tw=d.R-d.M,dense=cols.length>8,fixed=dense?{money:50,date:48,num:36,int:34,pct:34,datetime:70}:{money:62,date:56,num:44,int:44,pct:40,datetime:84},fx=0,nt=0;cols.forEach(function(c){if(fixed[c.t])fx+=fixed[c.t];else nt++});
+  var tx=nt?Math.max(dense?40:60,(tw-fx)/nt):0,sum=fx+tx*nt,k=sum>tw?tw/sum:1,ws=cols.map(function(c){return(fixed[c.t]||tx)*k}),xs=[],x=d.M;ws.forEach(function(w){xs.push(x);x+=w});
+  var FS=dense?6.5:7.5;
+  function head(){var hl=cols.map(function(c,i){return wrap(c.l,true,FS,ws[i]-4)}),hn=Math.max.apply(null,hl.map(function(l){return l.length}).concat([1]));d.rect(d.M,d.y-10,tw,7+hn*9,BLK);cols.forEach(function(c,i){var rt=!!fixed[c.t]&&c.t!=="date"&&c.t!=="datetime";hl[i].forEach(function(l,j){if(rt)d.text(xs[i]+ws[i]-3,d.y+2+j*9,l,FS,true,"r",YEL);else d.text(xs[i]+3,d.y+2+j*9,l,FS,true,null,YEL)})});d.y+=9+hn*9}
+  function row(o,bold,shade){var cells=cols.map(function(c,i){var rt=!!fixed[c.t]&&c.t!=="date"&&c.t!=="datetime";return{rt:rt,lines:wrap(fmtc(c,o[c.k]),bold,FS,ws[i]-6)}}),n=Math.max.apply(null,cells.map(function(c){return c.lines.length}).concat([1])),h=n*10+4;
+    var b4=d.y;d.need(h+4);if(d.y<b4)head();if(shade)d.rect(d.M,d.y-9,tw,h,[.94,.94,.94]);
+    cells.forEach(function(c,i){c.lines.forEach(function(l,j){if(c.rt)d.text(xs[i]+ws[i]-3,d.y+j*10,l,FS,bold,"r");else d.text(xs[i]+3,d.y+j*10,l,FS,bold)})});d.y+=h;d.rule(d.y-8,[.88,.88,.88])}
+  if(!cols.length||!rows.length){d.text(d.M,d.y,"No records were found for this report and period.",10,false,null,[.3,.3,.3]);d.y+=18}
+  else{head();rows.forEach(function(o){row(o,false,false)});var tt=r.totals||{};if(Object.keys(tt).length){d.y+=2;row(Object.assign({},tt,cols.length&&tt[cols[0].k]==null?(function(){var z={};z[cols[0].k]="Total";return z})():{}),true,true)}}
+  var nts=(r.notes||[]).slice();nts.push("All amounts are in-game money recorded by the garage. Nothing here comes from a bank or from GTA World.");
+  d.need(40);d.y+=10;d.rule(d.y);d.y+=14;nts.forEach(function(t){wrap(t,false,8.5,d.R-d.M).forEach(function(l){d.need(12);d.text(d.M,d.y,l,8.5,false,null,[.4,.4,.4]);d.y+=11});d.y+=2});
+  return d.build()}
+
 function download(blob,name){var a=document.createElement("a"),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(u);a.remove()},1500)}
-window.AGRPT={inspection:inspection,quotation:quotation,download:download,CATN:CATN,CATO:CATO,TYPEN:TYPEN,OVR:OVR,SEV:SEV,money:money,dt:dt,dtt:dtt,hrs:hrs,jpeg:jpeg};
+window.AGRPT={finreport:finreport,inspection:inspection,quotation:quotation,invoice:invoice,history:history,download:download,CATN:CATN,CATO:CATO,TYPEN:TYPEN,OVR:OVR,SEV:SEV,money:money,dt:dt,dtt:dtt,hrs:hrs,jpeg:jpeg};
 
 })();
-
 /*AGRPT-END*/</script>
 </body>
 </html>
