@@ -1,0 +1,10 @@
+/* Design tokens: the approved black and yellow identity. */
+:root{
+  --bg:#0B0B0D; --panel:#141417; --panel-2:#17171A; --panel-3:#1C1C20; --side:#0E0E11;
+  --text:#F4F2EC; --text-2:#D6D4CE; --muted:#A1A1A6; --muted-2:#8E8E94;
+  --yellow:#FFC627; --green:#7BD88F; --blue:#7AB8FF; --orange:#FF8A5B; --purple:#C9A7FF;
+  --line:rgba(255,255,255,.08); --line-2:rgba(255,255,255,.1);
+  --r-sm:10px; --r:12px; --r-lg:16px; --r-xl:20px;
+  --font:Inter,system-ui,sans-serif; --display:Montserrat,sans-serif; --mono:'JetBrains Mono',monospace;
+  --side-w:280px;
+}
